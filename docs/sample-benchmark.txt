@@ -1,5 +1,5 @@
 $ stormsim compare --seeds 1-5 --storm wind --severity severe
-StormSim 0.1.0  |  compare  |  severe wind storm  |  seeds 1-5
+StormSim 0.2.0  |  compare  |  severe wind storm  |  seeds 1-5
 Crews: 4 line, 2 tree, 2 assessment  |  grid: 2 substations x 3 feeders
 
 Faults per seed: 39, 31, 22, 12, 28  |  customers out: 4,624 of 8,100 across all seeds (57.1%)

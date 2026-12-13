@@ -2,7 +2,9 @@
 
 This document explains how StormSim is put together, the design decisions
 behind it, and how to extend it. For usage and metric definitions see the
-[README](../README.md).
+[README](../README.md). For a plain-English walk-through of the model itself
+(grid, outage propagation, storm damage, crews, strategies, metrics and the
+`fieldcalc` toolkit) see [DESIGN.md](../DESIGN.md).
 
 ## Module map and data flow
 
@@ -27,7 +29,8 @@ GridConfig --+--> generate_grid() --> Grid --+--> generate_damage() --> StormDam
 | `dispatch.py` | `Strategy` interface, registry, five built-in strategies | `grid` (types from `engine`/`storm` only for hints) |
 | `scenario.py` | `Scenario` (everything needed to reproduce a run), `run_scenario`, `compare` | all of the above |
 | `report.py` | plain-text tables for the CLI | `scenario`, `engine`, `grid`, `storm` |
-| `cli.py` | `argparse` front end: `run`, `compare`, `strategies` | `scenario`, `report` |
+| `cli.py` | `argparse` front end: `run`, `compare`, `strategies`, `fieldcalc` | `scenario`, `report`, `fieldcalc.cli` |
+| `fieldcalc/` | educational line-crew field math (sag, voltage drop, fault current, transformer sizing, sling tension, MAD lookup); each returns a `CalcResult` | stdlib only; independent of the simulator |
 
 `metrics.py` knows nothing about grids or crews: it turns a list of
 `Interruption(customers, start, end)` records into indices. That keeps the
@@ -139,6 +142,32 @@ fault that was not offered raises an error, which keeps strategies honest.
 * Edge cases: no damage, one fault, a missing crew type, no crews at all,
   simultaneous completions.
 * CLI tests through `main()` and one through `python -m stormsim`.
+* `fieldcalc`: every formula checked against hand-worked numbers (arithmetic
+  in the test comments), every hard/soft limit at its boundary, invalid
+  input (zero, negative, NaN, inf, wrong types), and each CLI subcommand in
+  text and `--json` form including exit code 2 on bad input.
+
+## The fieldcalc package
+
+```
+src/stormsim/fieldcalc/
+  __init__.py      public API, DISCLAIMER, CALCULATIONS registry (for `fieldcalc list`)
+  result.py        CalcResult, FieldCalcError, DISCLAIMER, validation and number formatting
+  sag.py           sag_from_tension, tension_from_sag
+  voltage_drop.py  voltage_drop
+  fault.py         fault_current
+  transformer.py   size_transformer, next_standard_size, full_load_amps
+  rigging.py       sling_tension
+  mad.py           minimum_approach_distance, MAD_TABLE (educational snapshot)
+  cli.py           `stormsim fieldcalc` subparsers and output (text / --json)
+```
+
+To add a calculation: write a function that validates its inputs with the
+helpers in `result.py` (`positive`, `non_negative`, `in_range`,
+`phases_arg`) and returns a `CalcResult` whose `formula` shows the numbers
+used; add it to `CALCULATIONS` and give it a subparser in `fieldcalc/cli.py`;
+add hand-worked tests. The design rules are in
+[DESIGN.md section 7](../DESIGN.md#7-fieldcalc-line-crew-field-math).
 
 ## Design decisions
 

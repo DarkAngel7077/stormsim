@@ -1,3 +1,5 @@
+[![CI](https://github.com/DarkAngel7077/stormsim/actions/workflows/ci.yml/badge.svg)](https://github.com/DarkAngel7077/stormsim/actions/workflows/ci.yml)
+
 # StormSim
 
 **A storm restoration simulator and crew-dispatch planner for power distribution grids.**
@@ -13,11 +15,23 @@ power back, how long critical facilities waited, and how busy the crews were.
 The question it answers: **given this damage and these crews, which
 restoration order gets the most people back on the fastest?**
 
+Since v0.2 it also ships **`stormsim fieldcalc`**, a small calculator for
+line-crew field math (sag and tension, voltage drop, fault current,
+transformer sizing, sling tension, minimum approach distance) that shows the
+formula with your numbers plugged in. See [fieldcalc](#fieldcalc-line-crew-field-math).
+
+> **All grid and storm data is SYNTHETIC / SIMULATED.** No real utility
+> network, outage record or storm is used. Results show how dispatch
+> strategies compare *inside this model*; they are not a claim about how
+> accurately StormSim reproduces any real utility's restoration.
+
 > **Disclaimer.** StormSim is a simplified planning and learning model. The
 > grids and storms are synthetic, and the durations, damage rates and travel
 > speeds are illustrative values, not utility standards. It does not model
 > switching, safety procedures or real-world crew rules, and it must not be
 > used to make operational or safety decisions. See [Limitations](#limitations).
+> `fieldcalc` is educational only and must never replace stamped engineering
+> calculations, utility standards or the current OSHA/NESC tables in the field.
 
 ## Why
 
@@ -35,17 +49,28 @@ dispatch decisions alone.
 
 ## Quick start
 
-Requires Python 3.10+. No runtime dependencies beyond the standard library.
+Requires Python 3.10+ and git. No runtime dependencies beyond the standard
+library, so setup takes well under two minutes (a fresh clone, venv, install
+and first `compare` took about 7 seconds on a typical Linux box).
 
 ```bash
-git clone <this repo> stormsim && cd stormsim
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+git clone https://github.com/DarkAngel7077/stormsim
+cd stormsim
+python -m venv .venv
+source .venv/bin/activate             # Windows: .venv\Scripts\activate
+pip install -e .
 
+stormsim compare --seeds 1-5          # every strategy, 5 synthetic storms, averaged
 stormsim run                          # one storm, weighted strategy
-stormsim compare --seeds 1-5          # every strategy, 5 storms, averaged
 stormsim strategies                   # list strategies
-python -m pytest                      # run the test suite
+stormsim fieldcalc list               # field-math calculators (educational)
+```
+
+To run the tests, install the pinned dev dependencies:
+
+```bash
+pip install -r requirements-dev.txt   # pytest==9.2.0, same pin as the [dev] extra
+python -m pytest
 ```
 
 Useful options (all subcommands that simulate take them):
@@ -68,7 +93,8 @@ results, on any machine.
 
 ## Example output
 
-All output below is real, produced by the commands shown (StormSim 0.1.0).
+All output below is real, produced by the commands shown (StormSim 0.2.0), on
+synthetic grids and simulated storms.
 
 ### Head-to-head comparison
 
@@ -76,7 +102,7 @@ All output below is real, produced by the commands shown (StormSim 0.1.0).
 (also saved in [docs/sample-benchmark.txt](docs/sample-benchmark.txt)):
 
 ```text
-StormSim 0.1.0  |  compare  |  severe wind storm  |  seeds 1-5
+StormSim 0.2.0  |  compare  |  severe wind storm  |  seeds 1-5
 Crews: 4 line, 2 tree, 2 assessment  |  grid: 2 substations x 3 feeders
 
 Faults per seed: 39, 31, 22, 12, 28  |  customers out: 4,624 of 8,100 across all seeds (57.1%)
@@ -113,7 +139,7 @@ On a larger system the gaps widen
 (`stormsim compare --size large --seeds 1-5 --severity severe`):
 
 ```text
-StormSim 0.1.0  |  compare  |  severe wind storm  |  seeds 1-5
+StormSim 0.2.0  |  compare  |  severe wind storm  |  seeds 1-5
 Crews: 4 line, 2 tree, 2 assessment  |  grid: 4 substations x 4 feeders
 
 Faults per seed: 74, 81, 63, 55, 63  |  customers out: 11,804 of 27,570 across all seeds (42.8%)
@@ -136,7 +162,7 @@ not whether they lose power. Wins = seeds where the strategy had the fewest cust
 `stormsim run --seed 2`:
 
 ```text
-StormSim 0.1.0  |  strategy: weighted  |  seed 2
+StormSim 0.2.0  |  strategy: weighted  |  seed 2
 
 Grid    2 substations, 6 feeders, 63 laterals, 253 transformers, 1,695 customers, 5 critical facilities
 Storm   severe wind storm: 31 faults (1 backbone, 4 blown fuse, 15 downed span, 3 broken pole, 8 tree on line)
@@ -175,7 +201,225 @@ Restoration curve (customers still out)
     24.7 h                                  0 out
 ```
 
+## fieldcalc: line-crew field math
+
+> **SAFETY NOTICE.** `stormsim fieldcalc` is an **educational / reference
+> tool only**. Its results are textbook approximations. They must **not**
+> replace stamped engineering calculations, your utility's construction and
+> work-practice standards, manufacturer ratings, or the current OSHA
+> (29 CFR 1910.269, 1926 Subpart V) and NESC tables in the field. Never use it
+> for live-line, clearance, rigging or protection decisions. The same notice
+> is printed at the top of every text output and included under
+> `"disclaimer"` in every `--json` output.
+
+| Command | Calculates | Formula |
+|---|---|---|
+| `sag` | level-span sag from tension (`--tension`) or tension from sag (`--sag`); ft, lb, lb/ft | D = wS²/(8H), L = S + 8D²/(3S) |
+| `voltage-drop` | single- or three-phase drop (`--phases 1\|3`), R and X in ohm/1000 ft | VD = k·I·(R cos θ + X sin θ)·L/1000, k = 2 or √3 |
+| `fault-current` | bolted fault current at a transformer secondary (infinite-bus upper bound) | I_sc = I_FL / (Z%/100) |
+| `transformer` | required kVA, next standard size, full-load amps | kVA = kW·DF/pf·(1 + growth) |
+| `sling` | sling leg tension and load vs WLL; rejects < 30°, warns < 45° | T = (W/n)/sin θ |
+| `mad` | minimum approach distance, educational snapshot of OSHA Table R-6 up to 72.5 kV | table lookup |
+
+Every result carries the formula with your numbers substituted, a reference,
+the inputs, secondary values and warnings, and every subcommand takes
+`--json`. Invalid input exits with status 2 and a one-line message. The
+Python API is the same: `from stormsim.fieldcalc import sag_from_tension`.
+Design rules are in [DESIGN.md](DESIGN.md#7-fieldcalc-line-crew-field-math).
+
+The output below is real, captured from StormSim 0.2.0.
+
+`stormsim fieldcalc sag --span 300 --weight 0.5 --tension 1000`:
+
+```text
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+! SAFETY NOTICE: stormsim.fieldcalc is an EDUCATIONAL / REFERENCE tool only.   !
+! Its results are textbook approximations. They must NOT replace stamped       !
+! engineering calculations, your utility's construction and work-practice      !
+! standards, manufacturer ratings, or the current OSHA (29 CFR 1910.269, 1926  !
+! Subpart V) and NESC tables in the field. Never use it to make live-line,     !
+! clearance, rigging or protection decisions. A qualified person must verify   !
+! every number against the governing documents.                                !
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+Mid-span sag (parabolic)
+========================
+Result: 5.625 ft
+
+Formula:
+  D = w*S^2/(8*H) = 0.5*300^2/(8*1000) = 5.625 ft
+  L = S + 8*D^2/(3*S) = 300 + 8*5.625^2/(3*300) = 300.281 ft
+
+Inputs:
+  span_ft           300
+  weight_lb_per_ft  0.5
+  tension_lb        1000
+
+Also:
+  sag_ft                 5.625
+  horizontal_tension_lb  1000
+  conductor_length_ft    300.281
+  slack_ft               0.2812
+  sag_to_span_ratio      0.01875
+  support_tension_lb     1002.81
+
+Reference: Parabolic approximation of the catenary for a level span: D =
+           wS^2/(8H), L = S + 8D^2/(3S), T_support ~ H + wD. See e.g.
+           Southwire Overhead Conductor Manual (sag-tension chapter) or any
+           transmission/distribution line design text. Level span, single
+           loading condition; not a substitute for manufacturer sag-tension
+           charts.
+```
+
+`stormsim fieldcalc sling --load 4000 --angle 45 --wll 2500`:
+
+```text
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+! SAFETY NOTICE: stormsim.fieldcalc is an EDUCATIONAL / REFERENCE tool only.   !
+! Its results are textbook approximations. They must NOT replace stamped       !
+! engineering calculations, your utility's construction and work-practice      !
+! standards, manufacturer ratings, or the current OSHA (29 CFR 1910.269, 1926  !
+! Subpart V) and NESC tables in the field. Never use it to make live-line,     !
+! clearance, rigging or protection decisions. A qualified person must verify   !
+! every number against the governing documents.                                !
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+Sling leg tension
+=================
+Result: 2828.4 lb
+
+Formula:
+  angle factor = 1/sin(theta) = 1/sin(45 deg) = 1/0.7071 = 1.4142
+  T_leg = (W/n)/sin(theta) = (4000/2)*1.4142 = 2828.4 lb
+  load factor = T_leg/WLL = 2828.4/2500 = 1.1314
+
+Inputs:
+  load_lb    4000
+  angle_deg  45
+  legs       2
+  wll_lb     2500
+
+Also:
+  angle_factor                 1.4142
+  load_per_leg_vertical_lb     2000
+  horizontal_force_per_leg_lb  2000
+  wll_lb                       2500
+  load_factor                  1.1314
+  percent_of_wll               113.14
+  within_rated_capacity        False
+
+Warnings:
+  ! OVER CAPACITY: each leg sees 113% of its rated working load limit. Do not
+    make this lift as rigged.
+
+Reference: Sling angle (load angle) factor 1/sin(theta), theta measured from
+           horizontal; tension per leg = (W/n)/sin(theta). See ASME B30.9
+           (Slings) and OSHA 29 CFR 1910.184 / 1926.251 sling capacity tables,
+           which use the same angle factors. Equal load sharing assumed;
+           always use the rated capacity on the sling tag for the actual hitch
+           and angle.
+```
+
+`stormsim fieldcalc voltage-drop --phases 1 --current 100 --length 250 --r 0.2 --x 0.05 --pf 0.8 --voltage 240 --json`:
+
+```json
+{
+  "disclaimer": "SAFETY NOTICE: stormsim.fieldcalc is an EDUCATIONAL / REFERENCE tool only. Its results are textbook approximations. They must NOT replace stamped engineering calculations, your utility's construction and work-practice standards, manufacturer ratings, or the current OSHA (29 CFR 1910.269, 1926 Subpart V) and NESC tables in the field. Never use it to make live-line, clearance, rigging or protection decisions. A qualified person must verify every number against the governing documents.",
+  "version": "0.2.0",
+  "result": {
+    "name": "Voltage drop (single-phase)",
+    "value": 9.5,
+    "units": "V",
+    "formula": "VD = 2*I*(R*cos(theta) + X*sin(theta))*L/1000\n   = 2*100*(0.2*0.8 + 0.05*0.6)*250/1000 = 9.5 V\n%VD = VD/V*100 = 9.5/240*100 = 3.958 %",
+    "reference": "Effective-impedance voltage-drop approximation, VD = k*I*(R cos(theta) + X sin(theta))*L/1000 with R, X in ohm/1000 ft and k = 2 (single-phase) or sqrt(3) (three-phase); see NFPA 70 (NEC) Chapter 9 Table 9 notes. 3% / 5% guidance: informational notes under NEC 210.19 and 215.2 (numbering varies by edition; recommendations, not requirements). Check the NEC edition and utility standards that apply to you.",
+    "inputs": {
+      "current_a": 100.0,
+      "length_ft": 250.0,
+      "r_ohm_per_kft": 0.2,
+      "x_ohm_per_kft": 0.05,
+      "power_factor": 0.8,
+      "nominal_v": 240.0,
+      "phases": 1
+    },
+    "extra": {
+      "percent_drop": 3.958,
+      "voltage_at_load_v": 230.5,
+      "effective_z_ohm_per_kft": 0.19,
+      "within_3_percent": false,
+      "within_5_percent": true
+    },
+    "warnings": [
+      "Voltage drop is 3.96%, above the 3% guidance for a single branch circuit or feeder in the NEC informational notes."
+    ]
+  }
+}
+```
+
+`stormsim fieldcalc mad --kv 12.47` (educational only, never for field use):
+
+```text
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+! SAFETY NOTICE: stormsim.fieldcalc is an EDUCATIONAL / REFERENCE tool only.   !
+! Its results are textbook approximations. They must NOT replace stamped       !
+! engineering calculations, your utility's construction and work-practice      !
+! standards, manufacturer ratings, or the current OSHA (29 CFR 1910.269, 1926  !
+! Subpart V) and NESC tables in the field. Never use it to make live-line,     !
+! clearance, rigging or protection decisions. A qualified person must verify   !
+! every number against the governing documents.                                !
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+Minimum approach distance (EDUCATIONAL SNAPSHOT)
+================================================
+Result: 2.24 ft qualified phase-to-phase; 10 ft unqualified
+
+Formula:
+  table lookup (not a formula): 12.47 kV phase-to-phase -> tier '5.1 to 15.0 kV'
+  qualified, phase-to-phase exposure: 2.24 ft (0.68 m)
+  qualified, phase-to-ground exposure: 2.14 ft (0.65 m)
+  unqualified persons: 12.47/sqrt(3) = 7.2 kV to ground <= 50 kV -> 10 ft
+
+Inputs:
+  voltage_kv  12.47
+
+Also:
+  tier                          5.1 to 15.0 kV
+  qualified_phase_to_phase_ft   2.24
+  qualified_phase_to_phase_m    0.68
+  qualified_phase_to_ground_ft  2.14
+  qualified_phase_to_ground_m   0.65
+  qualified_rule                minimum approach distance
+  unqualified_ft                10
+  voltage_to_ground_kv          7.2
+  snapshot                      values as published in the OSHA final rule 'Electric Power Generation, Transmission, and Distribution; Electrical Protective Equipment' (Federal Register, April 11, 2014)
+
+Warnings:
+  ! NEVER USE THIS FOR LIVE FIELD DECISIONS. Educational snapshot only -
+    verify against the current OSHA 1910.269 / 1926 Subpart V tables, NESC
+    Rule 431 and your utility's work rules before any work near energized
+    parts.
+
+Reference: 29 CFR 1910.269(l)(3) and Table R-6, 'AC Live-Line Work Minimum
+           Approach Distance' (same values in 29 CFR 1926.960 Table V-2),
+           nominal phase-to-phase voltage tiers up to 72.5 kV, elevation <=
+           900 m (3,000 ft); values as published in the OSHA final rule
+           'Electric Power Generation, Transmission, and Distribution;
+           Electrical Protective Equipment' (Federal Register, April 11,
+           2014). Unqualified-person distance: 29 CFR 1910.333(c)(3)(i) (10 ft
+           for <= 50 kV to ground). EDUCATIONAL SNAPSHOT - verify against the
+           current OSHA/NESC tables and your utility's standards; regulations
+           may have been amended since this snapshot.
+```
+
+Invalid input, `stormsim fieldcalc sling --load 1000 --angle 25`:
+
+```text
+stormsim fieldcalc: error: sling angle 25 degrees is below the 30-degree minimum from horizontal; re-rig with longer slings or a spreader bar
+exit status: 2
+```
+
 ## How it works
+
+A fuller plain-English design write-up is in [DESIGN.md](DESIGN.md).
 
 ### The grid
 
@@ -284,28 +528,37 @@ src/stormsim/
   scenario.py   reproducible scenarios and multi-seed comparison
   report.py     plain-text tables
   cli.py        `stormsim` command
+  fieldcalc/    educational field math: sag, voltage drop, fault current,
+                transformer sizing, sling tension, MAD lookup (+ its CLI)
 ```
 
 Data flows one way: `GridConfig + seed -> Grid`, `Grid + StormConfig + seed ->
 StormDamage`, `Grid + faults + Strategy + crews -> SimulationResult ->
 ReliabilityMetrics`. Details, including how to add a strategy, are in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); the model itself is explained
+in [DESIGN.md](DESIGN.md).
 
 ## Testing
 
 ```bash
+pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-97 deterministic tests cover grid topology and upstream/downstream
-dependency, seeded reproducibility, the storm model, every dispatch strategy
-(including hand-worked cases where strategies must disagree), metric formulas
-checked against hand calculations, edge cases (no damage, one fault, missing
-crew types, no crews) and the CLI. CI runs the suite on Python 3.10-3.13.
+368 deterministic tests. 97 cover the simulator: grid topology and
+upstream/downstream dependency, seeded reproducibility, the storm model,
+every dispatch strategy (including hand-worked cases where strategies must
+disagree), metric formulas checked against hand calculations, edge cases (no
+damage, one fault, missing crew types, no crews) and the CLI. 271 cover
+`fieldcalc`: every formula against hand-worked numbers (the arithmetic is in
+the test comments), every limit at its boundary, invalid input (zero,
+negative, NaN, infinity, wrong types) and each CLI subcommand in text and
+`--json` form. CI runs the suite on Python 3.10-3.13 with the pinned
+`requirements-dev.txt`, then smoke-tests both CLIs.
 
 ## Limitations
 
-StormSim v0.1 is deliberately simple. Known gaps, roughly in order of how much
+StormSim v0.2 is deliberately simple. Known gaps, roughly in order of how much
 they matter:
 
 * **No switching or sectionalizing.** Real crews isolate damage and back-feed
@@ -328,6 +581,14 @@ they matter:
 
 ## Roadmap
 
+Done:
+
+* ~~Line-crew field math toolkit (`stormsim fieldcalc`): sag/tension, voltage
+  drop, fault current, transformer sizing, sling tension, educational MAD
+  lookup~~ (v0.2.0)
+
+Next:
+
 * Switching orders and feeder ties (isolate and back-feed before repairs)
 * Damage discovery over time (patrol before dispatch) and uncertain repair estimates
 * Crew shifts and rest rules, mutual-aid crews arriving mid-storm
@@ -335,6 +596,24 @@ they matter:
 * Load grid layouts and storm tracks from files (including public data such as NOAA storm tracks)
 * Restoration curve charts and a map view of the grid and damage
 * Single-service (drop) damage and customer-level outages
+
+## How I used AI
+
+I'm Jaydn Anderson, a graduate of the Northwest Lineman College lineworker
+program (2022) with a Class A CDL. I design StormSim's domain requirements
+myself: what the grid looks like, how outages propagate, which fault types
+and crew steps exist, which restoration strategies are worth comparing, and
+which field formulas belong in `fieldcalc` and how they must behave (show the
+work, cite a source, refuse unsafe inputs, carry the safety notice).
+
+I use AI coding assistants, mainly T3 Code with Claude, as a pair-programming
+partner to draft code, tests and documentation from those requirements. I
+review every module before it goes in, check the field math against the
+formulas from my training and reference material, and run and read the tests
+myself. AI-drafted code is reviewed, not blindly trusted: anything that
+doesn't match what I know from the field or the reference material gets
+changed or cut. Mistakes that remain are mine, which is one more reason the
+disclaimers above matter.
 
 ## License
 
