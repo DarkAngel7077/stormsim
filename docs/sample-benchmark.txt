@@ -1,0 +1,17 @@
+$ stormsim compare --seeds 1-5 --storm wind --severity severe
+StormSim 0.1.0  |  compare  |  severe wind storm  |  seeds 1-5
+Crews: 4 line, 2 tree, 2 assessment  |  grid: 2 substations x 3 feeders
+
+Faults per seed: 39, 31, 22, 12, 28  |  customers out: 4,624 of 8,100 across all seeds (57.1%)
+
+Means over 5 seeds, best customer-hours first:
+Strategy        Wins  SAIDI min  CAIDI min  Cust-hrs  ETR h  24h %  Crit avg h  Crit max h  Util %
+--------------  ----  ---------  ---------  --------  -----  -----  ----------  ----------  ------
+weighted         2/5      297.4      497.6     8,241   23.7   97.5         6.6         8.7    59.0
+backbone-first   2/5      302.0      504.8     8,359   23.8   97.7         9.9        17.0    60.6
+largest-outage   1/5      314.8      523.3     8,704   24.0   95.4         9.4        15.2    59.9
+critical-first   0/5      329.7      547.2     9,140   24.4   95.3         5.9         7.9    58.8
+nearest          0/5      485.0      804.2    13,395   22.8   87.2        15.1        21.9    59.3
+
+Mean SAIFI is 0.565 for every strategy: dispatch order changes how long customers are out,
+not whether they lose power. Wins = seeds where the strategy had the fewest customer-hours.
