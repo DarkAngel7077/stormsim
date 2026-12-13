@@ -7,6 +7,8 @@ a tiny JSON API served by :class:`http.server.ThreadingHTTPServer`:
 Endpoint                        What it does
 ==============================  ==============================================
 ``GET /``                       the page
+``GET /static/<name>``          the page's photos and their attribution (fixed
+                                whitelist of file names, nothing else)
 ``GET /api/health``             ``{"status": "ok", "version": ...}``
 ``GET|POST /api/compare``       runs :func:`stormsim.scenario.compare` on a
                                 simulated town and names the best plans
@@ -65,7 +67,7 @@ class InputError(ValueError):
 
 #: One-click presets shown as big buttons on the page.
 PRESETS: dict[str, dict[str, str]] = {
-    "light-wind": {"label": "Light Wind", "storm": "wind", "severity": "light"},
+    "light-wind": {"label": "Light Wind Callout", "storm": "wind", "severity": "light"},
     "major-windstorm": {"label": "Major Windstorm", "storm": "wind", "severity": "severe"},
     "heavy-ice": {"label": "Heavy Ice Storm", "storm": "ice", "severity": "severe"},
 }
@@ -94,7 +96,7 @@ COMPARE_LIMITS: dict[str, tuple[int, int, int]] = {
 COMPARE_LABELS = {
     "line_crews": "Number of line crews",
     "tree_crews": "Number of tree crews",
-    "assessment_crews": "Number of damage assessors",
+    "assessment_crews": "Number of troublemen / assessors",
     "seeds": "Number of practice storms",
 }
 #: A large town takes longest to simulate, so it runs at most this many storms.
@@ -152,7 +154,7 @@ def parse_compare_params(params: dict[str, Any]) -> dict[str, Any]:
         storm = _choice("Storm type", params["storm"], [t.value for t in StormType])
     if params.get("severity") not in (None, ""):
         severity = _choice("Storm strength", params["severity"], list(SEVERITY_LEVELS))
-    size = _choice("Town size", params.get("size", "medium"), list(SIZE_LABELS))
+    size = _choice("Service area size", params.get("size", "medium"), list(SIZE_LABELS))
     out: dict[str, Any] = {"preset": preset, "storm": storm, "severity": severity, "size": size}
     for name, (lo, hi, default) in COMPARE_LIMITS.items():
         raw = params.get(name, default)
@@ -508,6 +510,23 @@ def _load_page() -> tuple[bytes, str]:
 
 _PAGE_CACHE: tuple[bytes, str] | None = None
 
+#: The only files served from ``static/`` (exact names; no directories, no paths).
+STATIC_FILES: dict[str, str] = {
+    "hero-linecrew.jpg": "image/jpeg",
+    "bg-powerlines.jpg": "image/jpeg",
+    "calc-lineman.jpg": "image/jpeg",
+    "ATTRIBUTION.md": "text/plain; charset=utf-8",
+}
+STATIC_CACHE_SECONDS = 86400
+
+
+@lru_cache(maxsize=len(STATIC_FILES))
+def static_file(name: str) -> bytes:
+    """Bytes of a whitelisted static file (read from the installed package)."""
+    if name not in STATIC_FILES:
+        raise KeyError(name)
+    return resources.files("stormsim").joinpath("static", name).read_bytes()
+
 
 def page() -> tuple[bytes, str]:
     global _PAGE_CACHE
@@ -518,10 +537,11 @@ def page() -> tuple[bytes, str]:
 
 NOT_FOUND_HTML = b"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found - StormSim</title>
-<style>body{font:20px/1.5 system-ui,sans-serif;background:#faf7f2;color:#222;margin:0;padding:40px 16px}
-main{max-width:600px;margin:auto;background:#fff;border:2px solid #d8d2c8;border-radius:12px;padding:24px}
-a{display:inline-block;margin-top:12px;padding:12px 20px;background:#1d6b3a;color:#fff;border-radius:8px;
-text-decoration:none;font-weight:700}</style></head><body><main><h1>Page not found</h1>
+<style>body{font:20px/1.5 system-ui,sans-serif;background:#1A2129;color:#1A2129;margin:0;padding:40px 16px}
+main{max-width:600px;margin:auto;background:#fff;border:2px solid #CBD2D9;border-left:10px solid #D97706;
+border-radius:4px;padding:24px}h1{font-family:"Arial Black",Arial,sans-serif;text-transform:uppercase}
+a{display:inline-block;margin-top:12px;padding:14px 22px;background:#C2410C;color:#fff;border:3px solid #7C2D12;
+border-radius:4px;text-decoration:none;font-weight:800}</style></head><body><main><h1>Page not found</h1>
 <p>We couldn't find that page. It may have been mistyped.</p><a href="/">Go to the StormSim home page</a>
 </main></body></html>"""
 
@@ -541,14 +561,15 @@ class StormSimHandler(BaseHTTPRequestHandler):
         if not self.quiet:
             super().log_message(format, *args)
 
-    def _send(self, status: int, body: bytes, content_type: str, csp: str | None = None) -> None:
+    def _send(self, status: int, body: bytes, content_type: str, csp: str | None = None,
+              cache: str = "no-store") -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("Content-Security-Policy", csp or "default-src 'none'; frame-ancestors 'none'")
         self.end_headers()
         if self.command != "HEAD":
@@ -607,6 +628,18 @@ class StormSimHandler(BaseHTTPRequestHandler):
 
     do_PUT = do_DELETE = do_PATCH = do_OPTIONS = _method_not_allowed
 
+    def _static(self, name: str) -> None:
+        # Exact whitelist lookup on the raw (still percent-encoded) name, so "../x",
+        # "%2e%2e/x", "a\b", "/etc/passwd" or "" can never match a real file.
+        if name not in STATIC_FILES:
+            return self._send(HTTPStatus.NOT_FOUND, NOT_FOUND_HTML, "text/html; charset=utf-8",
+                              "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+        if self.command == "POST":
+            return self._method_not_allowed()
+        ctype = STATIC_FILES[name]
+        cache = f"public, max-age={STATIC_CACHE_SECONDS}" if ctype.startswith("image/") else "no-cache"
+        return self._send(HTTPStatus.OK, static_file(name), ctype, cache=cache)
+
     def _dispatch(self) -> None:
         try:
             parts = urlsplit(self.path)
@@ -619,6 +652,8 @@ class StormSimHandler(BaseHTTPRequestHandler):
                        "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; "
                        "frame-ancestors 'none'")
                 return self._send(HTTPStatus.OK, body, "text/html; charset=utf-8", csp)
+            if path.startswith("/static/"):
+                return self._static(path[len("/static/"):])
             if path == "/favicon.ico":
                 return self._send(HTTPStatus.NO_CONTENT, b"", "text/plain")
             if path == "/api/health":

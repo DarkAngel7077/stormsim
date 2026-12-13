@@ -444,20 +444,38 @@ stop`. Press Ctrl+C in that window to stop it. If the port is busy it says so
 and suggests another one. A browser only opens automatically when there is
 a screen to open it on, so it is safe to run over SSH or on a headless box.
 
-The page is made for people who don't want a terminal or a busy dashboard:
+The page is made for people who don't want a terminal or a busy dashboard,
+and it is styled like a utility storm room rather than an office app: a
+full-width header photo of a line crew setting a pole, safety-yellow and
+black hazard stripes, steel-gray panels, heavy uppercase labels, chunky
+truck-tablet buttons (48 px and up) and large, high-contrast text that is
+easy to read on a phone in a truck or on a desk monitor.
 
-* **Storm Simulator** (opens first): three one-click storms (Light Wind,
-  Major Windstorm, Heavy Ice Storm), Town Size, and big - / + buttons for line
-  crews, tree crews and damage assessors. A Major Windstorm comparison runs
-  as soon as the page opens. Results name the **Best Overall for
-  Customers**, **Fastest for Hospitals & Water** and **Fastest Total
-  Cleanup** plans in plain English, then show a bar chart and a table of all
-  five plans in hours and days.
-* **Line Crew Calculators**: Wire Sag, Voltage Drop, Fault Current,
-  Transformer Size, Sling & Rigging Load and Safe Approach Distance, filled in
-  with example values so "Calculate" works straight away. Each answer shows
-  the formula with the numbers used, any warnings and the source, under a
-  "For training and reference only" banner.
+* **Storm Dispatch Board** (opens first): three one-click storms (Light Wind
+  Callout, Major Windstorm, Heavy Ice Storm), Service Area Size, and big
+  - / + buttons for Line Crews, Tree Crews and Troublemen / Assessors. A
+  Major Windstorm comparison runs as soon as the page opens. Results name
+  the **Best Overall for Customers**, **Fastest for Critical Sites**
+  (hospitals, water plants, shelters) and **Fastest Total Cleanup** plans in
+  plain English, then show a bar chart of average customer wait and a table
+  of all five crew plans in hours and days, with a short note under every
+  column heading.
+* **Field Math & Safety**: a hazard-amber "For training and reference only -
+  never use for live field decisions" banner, then big buttons for Wire Sag,
+  Voltage Drop, Fault Current, Transformer Size, Sling & Rigging Load and
+  Safe Approach Distance, filled in with example values so "Calculate" works
+  straight away. Each answer appears in a dark "Answer Readout" panel with
+  large amber digits, followed by the formula with the numbers used, any
+  warnings and the source.
+
+The three background photos are public-domain FEMA pictures of real
+restoration crews (credits in
+[`src/stormsim/static/ATTRIBUTION.md`](src/stormsim/static/ATTRIBUTION.md),
+also served at `/static/ATTRIBUTION.md`). They ship inside the package and
+are served by StormSim itself from a fixed list of file names, so the page
+still loads nothing from the internet. Text always sits on a solid panel or
+a dark overlay, never straight on a photo; if an image fails to load the
+page falls back to plain steel gray.
 
 The page talks to a small JSON API (the same engine and calculators as the
 CLI) that you can also call directly:
@@ -602,7 +620,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-469 deterministic tests. 114 cover the simulator: grid topology and
+499 deterministic tests. 114 cover the simulator: grid topology and
 upstream/downstream dependency, seeded reproducibility, the storm model,
 every dispatch strategy (including hand-worked cases where strategies must
 disagree), SAIDI/SAIFI/CAIDI checked against hand calculations (including a partial
@@ -613,9 +631,10 @@ check that the sample benchmark above still matches live output. 273 cover
 the test comments), the MAD table pinned row by row to the official OSHA
 Table R-6 values, every limit at its boundary, invalid input (zero,
 negative, NaN, infinity, wrong types) and each CLI subcommand in text and
-`--json` form. 82 cover `stormsim web`: a real server on a spare port
-checks the page, every API endpoint, that comparison results match the
-engine exactly, and that bad input (NaN, infinity, negative, too large,
+`--json` form. 112 cover `stormsim web`: a real server on a spare port
+checks the page, every API endpoint, the three photos and their attribution
+(and that any other `/static/` path, including `../` and encoded tricks,
+gets a 404), that comparison results match the engine exactly, and that bad input (NaN, infinity, negative, too large,
 not a number, broken JSON, oversized requests, unknown paths) gets a
 plain-English error instead of a crash. CI runs the suite on Python 3.10-3.13 with the pinned
 `requirements-dev.txt`, then smoke-tests both CLIs.

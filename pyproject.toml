@@ -33,7 +33,7 @@ stormsim = "stormsim.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-stormsim = ["static/*.html"]
+stormsim = ["static/*.html", "static/*.jpg", "static/ATTRIBUTION.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

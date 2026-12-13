@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 import urllib.error
 import urllib.request
 from urllib.parse import urlencode
 
 import pytest
+
+from pathlib import Path
 
 from stormsim import __version__, web
 from stormsim.cli import build_parser
@@ -65,10 +68,13 @@ def test_index_page(base_url):
     assert headers["X-Content-Type-Options"] == "nosniff"
     assert "script-src 'sha256-" in headers["Content-Security-Policy"]
     html = body.decode()
-    for label in ("Storm Simulator", "Line Crew Calculators", "Run Storm Comparison", "Light Wind",
-                  "Major Windstorm", "Heavy Ice Storm", "Town Size", "Simulated planning &amp; training tool",
-                  "Compare crew response plans for a simulated storm, or run quick line-crew field math.",
-                  "For training and reference only - never use for live field decisions."):
+    for label in ("Storm Dispatch Board", "Field Math &amp; Safety", "Run Crew Plan Comparison",
+                  "Light Wind Callout", "Major Windstorm", "Heavy Ice Storm", "Service Area Size",
+                  "Line Crews", "Tree Crews", "Troublemen / Assessors", "Simulated planning &amp; training tool",
+                  "Utility Storm Dispatch &amp; Field Math", "Answer Readout",
+                  "Compare crew plans for a simulated storm, or run quick line-crew field math.",
+                  "For training and reference only - never use for live field decisions.",
+                  "Photos: FEMA, public domain - see", "All storm data is simulated."):
         assert label in html, label
     # Config is injected and the page needs nothing from the internet.
     assert "/*__CONFIG__*/null" not in html and "Safe Approach Distance" in html
@@ -271,6 +277,82 @@ def test_no_directory_or_file_serving(base_url):
         status, _, body = request(base_url + path)
         assert status == 404
         assert b"import" not in body
+
+
+# ---------------------------------------------------------- static files
+IMAGES = ("hero-linecrew.jpg", "bg-powerlines.jpg", "calc-lineman.jpg")
+
+
+@pytest.mark.parametrize("name", IMAGES)
+def test_static_images(base_url, name):
+    status, headers, body = request(f"{base_url}/static/{name}")
+    assert status == 200
+    assert headers["Content-Type"] == "image/jpeg"
+    assert headers["Cache-Control"] == "public, max-age=86400"
+    assert headers["X-Content-Type-Options"] == "nosniff"
+    assert body[:2] == b"\xff\xd8"
+    assert 10_000 < len(body) < 400 * 1024
+    assert int(headers["Content-Length"]) == len(body)
+
+
+@pytest.mark.parametrize("name", IMAGES + ("ATTRIBUTION.md",))
+def test_static_head(base_url, name):
+    status, headers, body = request(f"{base_url}/static/{name}", method="HEAD")
+    assert status == 200 and body == b""
+    assert int(headers["Content-Length"]) == len(web.static_file(name))
+
+
+def test_static_attribution(base_url):
+    status, headers, body = request(base_url + "/static/ATTRIBUTION.md")
+    assert status == 200
+    assert headers["Content-Type"] == "text/plain; charset=utf-8"
+    text = body.decode("utf-8")
+    assert "public domain" in text.lower() and "FEMA" in text
+    for name in IMAGES:
+        assert name in text, name
+
+
+@pytest.mark.parametrize("path", [
+    "/static/", "/static", "/static/nope.jpg", "/static/index.html", "/static/../web.py",
+    "/static/%2e%2e/web.py", "/static/..%2f..%2fpyproject.toml", "/static/%2E%2E%2Fweb.py",
+    "/static/..\\web.py", "/static/..%5cweb.py", "/static//etc/passwd", "/static/static/hero-linecrew.jpg",
+    "/static/hero-linecrew.jpg/", "/static/HERO-LINECREW.JPG", "/static/hero-linecrew.jpg%00",
+    "/static/./hero-linecrew.jpg", "/static/__init__.py", "/static/fieldcalc",
+])
+def test_static_rejects_everything_else(base_url, path):
+    status, _, body = request(base_url + path)
+    assert status == 404, path
+    assert b"import" not in body and b"[project]" not in body
+
+
+def test_static_post_not_allowed(base_url):
+    status, data = get_json(base_url + "/static/hero-linecrew.jpg", {}, method="POST")
+    assert_friendly_error(status, data, 405)
+
+
+def test_page_references_images():
+    html = web.page()[0].decode()
+    for name in IMAGES:
+        assert f"/static/{name}" in html, name
+    assert 'href="/static/ATTRIBUTION.md"' in html
+    assert set(web.STATIC_FILES) == set(IMAGES) | {"ATTRIBUTION.md"}
+
+
+def test_page_csp_allows_local_images_only(base_url):
+    _, headers, _ = request(base_url + "/")
+    csp = headers["Content-Security-Policy"]
+    assert "img-src 'self' data:" in csp and "http" not in csp
+
+
+def test_pyproject_packages_static_files():
+    text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    match = re.search(r"\[tool\.setuptools\.package-data\]\s*stormsim\s*=\s*\[([^\]]*)\]", text)
+    assert match, "package-data for stormsim not found"
+    patterns = re.findall(r'"([^"]+)"', match.group(1))
+    static_dir = Path(web.__file__).resolve().parent / "static"
+    for name in list(web.STATIC_FILES) + ["index.html"]:
+        assert (static_dir / name).is_file(), name
+        assert any(Path("static", name).match(p) for p in patterns), name
 
 
 def test_method_not_allowed(base_url):

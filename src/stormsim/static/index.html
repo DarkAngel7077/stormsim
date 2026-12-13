@@ -4,247 +4,403 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>StormSim</title>
+<meta name="theme-color" content="#1A2129">
+<title>StormSim - Utility Storm Dispatch &amp; Field Math</title>
 <style>
 :root {
-  --bg: #faf6ef;
-  --card: #ffffff;
-  --border: #cfc6b8;
-  --border-strong: #8a8074;
-  --text: #1f1f1f;
-  --muted: #4a4640;
-  --green: #1d6b3a;
-  --green-dark: #144d29;
-  --green-soft: #e3f1e7;
-  --bar: #7d8a99;
-  --amber-bg: #fff4cc;
-  --amber-border: #b88600;
-  --red-bg: #fde8e6;
-  --red-border: #b3261e;
-  --focus: #0b57d0;
-  --radius: 12px;
+  --steel-900: #11181F;
+  --steel-800: #1A2129;
+  --steel-700: #2A343E;
+  --steel-600: #3B4754;
+  --steel-500: #5B6773;
+  --steel-300: #8996A3;
+  --border: #CBD2D9;
+  --concrete: #F4F5F6;
+  --card: #FFFFFF;
+  --text: #1A2129;
+  --muted: #3E4A56;
+  --amber: #D97706;
+  --amber-hi: #F59E0B;
+  --amber-glow: #FBBF24;
+  --amber-soft: #FEF3C7;
+  --amber-line: #B45309;
+  --orange: #C2410C;
+  --orange-hi: #EA580C;
+  --orange-dark: #7C2D12;
+  --red: #B91C1C;
+  --red-soft: #FDECEC;
+  --hazard: repeating-linear-gradient(-45deg, #F59E0B 0 16px, #11181F 16px 32px);
+  --font-heavy: "Arial Black", "Arial Bold", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; background-color: var(--steel-800); }
 body {
-  margin: 0; background: var(--bg); color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  font-size: 19px; line-height: 1.55;
+  margin: 0; color: var(--text); background-color: transparent;
+  font-family: var(--font-body); font-size: 19px; line-height: 1.55;
+  min-height: 100vh;
 }
-.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px 48px; }
-h1, h2, h3 { line-height: 1.25; margin: 0 0 12px; }
-h2 { font-size: 1.5rem; }
-h3 { font-size: 1.2rem; }
+/* Work-canvas backdrop: a fixed layer (works on iOS, unlike background-attachment: fixed),
+   darkened so the photo reads as texture. Every piece of text sits on a solid card on top. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-color: var(--steel-800);
+  background-image: linear-gradient(rgba(26, 33, 41, 0.88), rgba(17, 24, 31, 0.92)), url("/static/bg-powerlines.jpg");
+  background-size: cover; background-position: 40% 35%; background-repeat: no-repeat;
+}
+h1, h2, h3 { line-height: 1.2; margin: 0 0 12px; }
 p { margin: 0 0 12px; }
+a { color: inherit; }
 button, input, select { font: inherit; color: inherit; }
-:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; }
+:focus-visible { outline: 4px solid var(--steel-900); outline-offset: 2px; box-shadow: 0 0 0 8px var(--amber-hi); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+.hazard { height: 14px; background-color: var(--amber-hi); background-image: var(--hazard); }
+.heavy { font-family: var(--font-heavy); font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; }
 
-/* Banner */
-.banner { background: var(--card); border-bottom: 2px solid var(--border); margin-bottom: 20px; }
-.banner .wrap { padding-top: 20px; padding-bottom: 20px; }
-.brand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 6px; }
-.brand h1 { font-size: 1.9rem; margin: 0; }
-.tag { display: inline-block; font-size: 0.85rem; font-weight: 600; padding: 4px 12px; border-radius: 999px;
-  background: #efe9df; border: 1px solid var(--border); color: var(--muted); }
-.lead { font-size: 1.15rem; margin: 0; }
+/* ---------------- Hero ---------------- */
+.hero {
+  position: relative; color: #fff; background-color: var(--steel-700);
+  background-image:
+    linear-gradient(90deg, rgba(17, 24, 31, 0.95) 0%, rgba(17, 24, 31, 0.88) 42%, rgba(17, 24, 31, 0.72) 100%),
+    url("/static/hero-linecrew.jpg");
+  background-size: cover; background-position: 60% 42%; background-repeat: no-repeat;
+  border-bottom: 4px solid var(--steel-900);
+}
+.hero .wrap { padding-top: 40px; padding-bottom: 44px; min-height: 320px; display: flex; flex-direction: column; justify-content: center; }
+.hero-badge {
+  align-self: flex-start; display: inline-block; margin-bottom: 18px; padding: 6px 14px;
+  font-family: var(--font-heavy); font-weight: 900; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--steel-900); background: var(--amber-hi); border: 2px solid var(--steel-900); border-radius: 3px;
+}
+.hero h1 { margin: 0 0 14px; font-family: var(--font-heavy); font-weight: 900; text-transform: uppercase;
+  letter-spacing: 0.02em; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+.hero h1 .h1-brand { display: block; font-size: 3.4rem; line-height: 1; color: var(--amber-glow); letter-spacing: 0.04em; }
+.hero h1 .h1-sep { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.hero h1 .h1-sub { display: block; margin-top: 10px; font-size: 1.55rem; line-height: 1.2; color: #fff; }
+.hero .lead { max-width: 36em; margin: 0; font-size: 1.2rem; font-weight: 600; color: #F1F3F5;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
 
-/* Tabs */
-.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px; }
-.tab { min-height: 64px; padding: 12px 16px; font-size: 1.2rem; font-weight: 700; cursor: pointer;
-  background: var(--card); border: 2px solid var(--border-strong); border-radius: var(--radius); }
-.tab[aria-selected="true"] { background: var(--green); border-color: var(--green-dark); color: #fff; }
-.tab:hover:not([aria-selected="true"]) { background: #f1ede6; }
+/* ---------------- Tabs ---------------- */
+.tabbar { background: var(--steel-800); border-bottom: 4px solid var(--steel-900); }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-top: 16px; padding-bottom: 16px; }
+.tab {
+  min-height: 76px; padding: 10px 16px; cursor: pointer; text-align: left;
+  font-family: var(--font-heavy); font-weight: 900; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 0.03em;
+  color: #fff; background: var(--steel-700); border: 2px solid var(--steel-500); border-radius: 4px;
+  box-shadow: 0 4px 0 var(--steel-900);
+}
+.tab small { display: block; margin-top: 2px; font-family: var(--font-body); font-size: 0.85rem; font-weight: 600;
+  text-transform: none; letter-spacing: 0; color: #D5DCE3; }
+.tab[aria-selected="true"] { color: var(--steel-900); background: var(--amber-hi); border-color: var(--steel-900);
+  box-shadow: 0 4px 0 var(--amber-line); }
+.tab[aria-selected="true"] small { color: var(--steel-900); }
+.tab:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--steel-900); }
+@media (hover: hover) { .tab:hover:not([aria-selected="true"]) { background: var(--steel-600); border-color: var(--steel-300); } }
 
-/* Cards & sections */
-.card { background: var(--card); border: 2px solid var(--border); border-radius: var(--radius);
-  padding: 20px; margin-bottom: 20px; }
-.step-title { font-size: 1.25rem; margin-bottom: 14px; }
+main.wrap { padding-top: 24px; padding-bottom: 32px; }
+
+/* ---------------- Cards ---------------- */
+.card {
+  background: var(--card); border: 2px solid var(--border); border-left: 10px solid var(--amber);
+  border-radius: 4px; padding: 0 20px 20px; margin-bottom: 22px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.card.steel-accent { border-left-color: var(--steel-500); }
+.card-head {
+  margin: 0 -20px 18px; padding: 12px 20px; background: var(--steel-700); color: #fff;
+  border-bottom: 4px solid var(--amber-hi);
+  font-family: var(--font-heavy); font-weight: 900; font-size: 1.1rem; text-transform: uppercase; letter-spacing: 0.05em;
+}
+.card-head .step { display: inline-block; min-width: 2em; margin-right: 10px; padding: 0 8px; text-align: center;
+  color: var(--steel-900); background: var(--amber-hi); border-radius: 2px; }
+.sub-label { margin: 22px 0 10px; font-family: var(--font-heavy); font-weight: 900; font-size: 0.95rem;
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--steel-800); }
+.sub-label:first-of-type { margin-top: 0; }
 .hint { color: var(--muted); font-size: 0.95rem; }
 
-/* Choice buttons (presets, town size, calculators) */
-.choices { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-.choice { min-height: 64px; padding: 12px 14px; cursor: pointer; text-align: center; font-weight: 700;
-  font-size: 1.1rem; background: var(--card); border: 2px solid var(--border-strong); border-radius: var(--radius); }
-.choice small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
-.choice:hover { background: #f1ede6; }
-.choice[aria-pressed="true"], .choice[aria-checked="true"] { background: var(--green-soft); border-color: var(--green);
-  box-shadow: inset 0 0 0 2px var(--green); }
-.choice[aria-pressed="true"]::before, .choice[aria-checked="true"]::before { content: "\2713  "; color: var(--green); }
+/* ---------------- Chunky choice buttons ---------------- */
+.choices { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.choice {
+  position: relative; min-height: 64px; padding: 12px 14px; cursor: pointer; text-align: center;
+  font-weight: 800; font-size: 1.12rem; color: var(--text);
+  background: var(--concrete); border: 2px solid var(--steel-500); border-radius: 4px;
+  box-shadow: 0 4px 0 var(--steel-300);
+}
+.choice small { display: block; margin-top: 3px; font-weight: 500; font-size: 0.88rem; color: var(--muted); }
+@media (hover: hover) { .choice:hover { background: #E7EAED; } }
+.choice:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--steel-300); }
+.choice[aria-pressed="true"], .choice[aria-checked="true"] {
+  background: var(--amber-soft); border-color: var(--amber-line); box-shadow: inset 0 0 0 2px var(--amber), 0 4px 0 var(--amber-line);
+}
+.choice[aria-pressed="true"]::before, .choice[aria-checked="true"]::before {
+  content: "\2713"; position: absolute; top: -10px; left: -10px; width: 28px; height: 28px; line-height: 26px;
+  font-size: 1rem; font-weight: 900; color: var(--steel-900); background: var(--amber-hi);
+  border: 2px solid var(--steel-900); border-radius: 3px;
+}
 .choice[aria-pressed="true"] small, .choice[aria-checked="true"] small { color: var(--text); }
 
-/* Steppers */
-.controls { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 20px; }
-.group-label { font-weight: 700; margin-bottom: 6px; }
-.control label, .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+/* ---------------- Steppers ---------------- */
+.controls { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.control label, .field label { display: block; margin-bottom: 8px; font-weight: 800; font-size: 1.05rem; }
 .stepper { display: flex; align-items: stretch; gap: 8px; }
-.stepper button { width: 56px; min-height: 56px; font-size: 1.8rem; font-weight: 700; line-height: 1; cursor: pointer;
-  background: #f1ede6; border: 2px solid var(--border-strong); border-radius: 10px; }
-.stepper button:disabled { opacity: 0.4; cursor: not-allowed; }
-.stepper input { width: 90px; min-height: 56px; text-align: center; font-size: 1.4rem; font-weight: 700;
-  border: 2px solid var(--border-strong); border-radius: 10px; background: #fff; -moz-appearance: textfield; }
+.stepper button {
+  width: 60px; min-height: 60px; cursor: pointer; font-size: 2rem; font-weight: 900; line-height: 1;
+  color: #fff; background: var(--steel-700); border: 2px solid var(--steel-900); border-radius: 4px;
+  box-shadow: 0 4px 0 var(--steel-900);
+}
+@media (hover: hover) { .stepper button:hover:not(:disabled) { background: var(--steel-600); } }
+.stepper button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--steel-900); }
+.stepper button:disabled { cursor: not-allowed; color: #C5CCD3; background: #8996A3; border-color: #6B7783; box-shadow: none; }
+.stepper input {
+  width: 96px; min-height: 60px; text-align: center; font-family: var(--font-heavy); font-weight: 900; font-size: 1.6rem;
+  background: #fff; border: 2px solid var(--steel-500); border-radius: 4px; -moz-appearance: textfield; appearance: textfield;
+}
 .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.control .hint { margin-top: 6px; }
 
-/* Primary button */
-.primary { display: block; width: 100%; min-height: 72px; margin: 4px 0 20px; padding: 14px 20px; cursor: pointer;
-  font-size: 1.4rem; font-weight: 800; color: #fff; background: var(--green); border: 3px solid var(--green-dark);
-  border-radius: var(--radius); }
-.primary:hover { background: var(--green-dark); }
-.primary:disabled { opacity: 0.7; cursor: progress; }
-.secondary { min-height: 52px; padding: 10px 20px; cursor: pointer; font-weight: 700; background: #fff;
-  border: 2px solid var(--border-strong); border-radius: 10px; }
+/* ---------------- Primary / secondary buttons ---------------- */
+.primary {
+  display: block; width: 100%; min-height: 76px; margin: 0 0 26px; padding: 14px 20px; cursor: pointer;
+  font-family: var(--font-heavy); font-weight: 900; font-size: 1.35rem; text-transform: uppercase; letter-spacing: 0.05em;
+  color: #fff; background: var(--orange); border: 3px solid var(--orange-dark); border-top-color: var(--orange-hi);
+  border-radius: 4px; box-shadow: 0 6px 0 var(--orange-dark), 0 8px 18px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+@media (hover: hover) { .primary:hover:not(:disabled) { background: #9A3412; } }
+.primary:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 1px 0 var(--orange-dark); }
+.primary:disabled { cursor: progress; background: #9A3412; opacity: 0.85; }
+.secondary {
+  min-height: 52px; padding: 10px 22px; cursor: pointer; font-weight: 800; color: #fff;
+  background: var(--steel-700); border: 2px solid var(--steel-900); border-radius: 4px; box-shadow: 0 3px 0 var(--steel-900);
+}
+.secondary:active { transform: translateY(2px); box-shadow: none; }
 
-/* Status boxes */
-.loading, .error-box { padding: 20px; border-radius: var(--radius); margin-bottom: 20px; font-size: 1.1rem; }
-.loading { background: var(--card); border: 2px dashed var(--border-strong); display: flex; align-items: center; gap: 14px; }
-.spinner { width: 32px; height: 32px; border: 4px solid #d8d2c8; border-top-color: var(--green); border-radius: 50%;
-  animation: spin 0.9s linear infinite; flex: none; }
+/* ---------------- Status boxes ---------------- */
+.loading, .error-box { padding: 20px; border-radius: 4px; margin-bottom: 22px; font-size: 1.1rem; }
+.loading { display: flex; align-items: center; gap: 14px; background: var(--card); border: 2px solid var(--border);
+  border-left: 10px solid var(--steel-500); font-weight: 700; }
+.spinner { flex: none; width: 34px; height: 34px; border: 5px solid var(--border); border-top-color: var(--amber);
+  border-radius: 50%; animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
-.error-box { background: var(--red-bg); border: 2px solid var(--red-border); }
-.error-box p { margin-bottom: 12px; }
-.safety { background: var(--amber-bg); border: 3px solid var(--amber-border); border-radius: var(--radius);
-  padding: 16px 20px; margin-bottom: 20px; font-weight: 700; font-size: 1.15rem; display: flex; gap: 12px; align-items: flex-start; }
-.safety .icon { font-size: 1.6rem; line-height: 1; }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } .tab, .choice, .primary, .stepper button { transition: none; } }
+.error-box { background: var(--red-soft); border: 2px solid var(--red); border-left: 10px solid var(--red); }
 
-/* Results */
-.summary { font-size: 1.05rem; margin-bottom: 16px; }
-.highlights { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-bottom: 20px; }
-.highlight { background: var(--card); border: 2px solid var(--border); border-top: 8px solid var(--green);
-  border-radius: var(--radius); padding: 18px; }
-.highlight .label { font-size: 0.95rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
-.highlight .plan { font-size: 1.35rem; font-weight: 800; margin: 6px 0 8px; }
-.highlight p { margin: 0; }
+/* ---------------- Results ---------------- */
+.results-head h2 { margin: 0; }
+.summary { font-size: 1.05rem; margin: 0; }
+.highlights { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-bottom: 22px; }
+.highlight { background: var(--card); border: 2px solid var(--border); border-radius: 4px; overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.highlight .label { padding: 10px 16px; color: var(--steel-900); background: var(--amber-hi); border-bottom: 3px solid var(--steel-900);
+  font-family: var(--font-heavy); font-weight: 900; font-size: 0.88rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.highlight .plan { padding: 14px 16px 4px; font-family: var(--font-heavy); font-weight: 900; font-size: 1.3rem; line-height: 1.2; }
+.highlight p { padding: 0 16px 16px; margin: 0; }
 
 .chart { list-style: none; margin: 0; padding: 0; }
-.chart li { display: grid; grid-template-columns: minmax(130px, 34%) 1fr; gap: 6px 14px; align-items: center; padding: 8px 0;
-  border-bottom: 1px solid #eee7dc; }
+.chart li { display: grid; grid-template-columns: minmax(150px, 34%) 1fr; gap: 6px 14px; align-items: center;
+  padding: 10px 0; border-bottom: 2px solid var(--concrete); }
 .chart li:last-child { border-bottom: 0; }
-.chart .name { font-weight: 600; }
+.chart .name { font-weight: 800; }
 .chart .track { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.chart .bar { height: 28px; background: var(--bar); border-radius: 0 4px 4px 0; min-width: 4px; flex: none; }
-.chart .best .bar { background: var(--green); }
-.chart .best .name::after { content: "  \2605 Best"; color: var(--green); font-weight: 800; }
-.chart .val { white-space: nowrap; font-weight: 700; font-size: 0.95rem; }
-.axis-note { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
+.chart .bar { flex: none; height: 34px; min-width: 6px; background: var(--steel-500); border: 2px solid var(--steel-800); }
+.chart .best .bar { background-color: var(--amber-hi); background-image: repeating-linear-gradient(-45deg, rgba(17, 24, 31, 0.18) 0 8px, transparent 8px 16px); }
+.chart .best .name::after { content: "\2605 BEST"; display: inline-block; margin-left: 8px; padding: 1px 8px; font-size: 0.78rem;
+  font-family: var(--font-heavy); font-weight: 900; color: var(--steel-900); background: var(--amber-hi); border: 2px solid var(--steel-900); border-radius: 2px; }
+.chart .val { white-space: nowrap; font-weight: 800; font-size: 1rem; }
 
-.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 1rem; }
-th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-th { background: #f3eee6; font-size: 0.98rem; }
-th .note { display: block; font-weight: 400; font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
-td.plan-cell { font-weight: 700; }
-tr.best-row td { background: var(--green-soft); }
-.badge { display: inline-block; font-size: 0.78rem; font-weight: 800; background: var(--green); color: #fff;
-  border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: middle; }
-.sim-note { background: #f3eee6; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; font-size: 0.98rem; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 2px solid var(--steel-700); }
+table { border-collapse: collapse; width: 100%; min-width: 680px; font-size: 1rem; }
+th, td { text-align: left; padding: 12px; vertical-align: top; }
+th { color: #fff; background: var(--steel-700); font-weight: 800; font-size: 0.98rem; border-bottom: 4px solid var(--amber-hi); }
+th .note { display: block; margin-top: 4px; font-weight: 500; font-size: 0.84rem; color: #D5DCE3; }
+td { border-bottom: 1px solid var(--border); }
+tbody tr:nth-child(even) td { background: var(--concrete); }
+td.plan-cell { font-weight: 800; }
+tr.best-row td { background: var(--amber-soft) !important; }
+tr.best-row td:first-child { box-shadow: inset 6px 0 0 var(--amber); }
+.badge { display: inline-block; margin-left: 8px; padding: 1px 8px; vertical-align: middle; font-size: 0.78rem;
+  font-family: var(--font-heavy); font-weight: 900; text-transform: uppercase; color: var(--steel-900);
+  background: var(--amber-hi); border: 2px solid var(--steel-900); border-radius: 2px; }
+.table-hint { margin: 10px 0 0; }
+.sim-note { margin: 0 0 22px; padding: 14px 18px; font-size: 1rem; background: var(--concrete); border: 2px solid var(--border);
+  border-left: 10px solid var(--steel-500); border-radius: 4px; }
 
-/* Calculators */
-.calc-form { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin: 16px 0; }
-.field .unit-input { display: flex; align-items: stretch; border: 2px solid var(--border-strong); border-radius: 10px;
-  background: #fff; overflow: hidden; }
-.field .unit-input:focus-within { outline: 4px solid var(--focus); outline-offset: 2px; }
-.field input { flex: 1; min-width: 0; min-height: 56px; padding: 8px 12px; font-size: 1.3rem; border: 0; background: transparent; }
-.field input:focus-visible { outline: none; }
-.field .unit { display: flex; align-items: center; padding: 0 12px; background: #f3eee6; border-left: 2px solid var(--border);
-  font-size: 0.95rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
-.field .help { font-size: 0.88rem; color: var(--muted); margin-top: 4px; }
+/* ---------------- Field Math ---------------- */
+.calc-banner {
+  position: relative; margin-bottom: 0; color: #fff; background-color: var(--steel-700);
+  background-image: linear-gradient(90deg, rgba(17, 24, 31, 0.94) 0%, rgba(17, 24, 31, 0.84) 50%, rgba(17, 24, 31, 0.72) 100%),
+    url("/static/calc-lineman.jpg");
+  background-size: cover; background-position: 55% 32%; background-repeat: no-repeat;
+  border: 2px solid var(--steel-900); border-bottom: 0; border-radius: 4px 4px 0 0;
+}
+.calc-banner .inner { padding: 30px 22px 28px; min-height: 180px; display: flex; flex-direction: column; justify-content: center; }
+.calc-banner h2 { margin: 0 0 8px; font-family: var(--font-heavy); font-weight: 900; font-size: 2rem; text-transform: uppercase;
+  letter-spacing: 0.03em; color: var(--amber-glow); text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+.calc-banner p { margin: 0; max-width: 32em; font-weight: 600; font-size: 1.1rem; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
+.safety {
+  display: flex; gap: 14px; align-items: center; margin-bottom: 22px; padding: 16px 20px;
+  font-family: var(--font-heavy); font-weight: 900; font-size: 1.12rem; line-height: 1.35; text-transform: uppercase; letter-spacing: 0.02em;
+  color: var(--steel-900); background: var(--amber-hi); border: 3px solid var(--steel-900); border-radius: 3px;
+}
+.safety-wrap { padding: 10px; margin-bottom: 22px; background-color: var(--amber-hi); background-image: var(--hazard);
+  border: 2px solid var(--steel-900); border-top: 0; border-radius: 0 0 4px 4px; }
+.safety-wrap .safety { margin: 0; box-shadow: none; }
+.safety .icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px;
+  font-size: 1.7rem; line-height: 1; color: var(--amber-hi); background: var(--steel-900); border-radius: 3px; }
+.calc-form { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin: 16px 0 4px; }
+.field .unit-input { display: flex; align-items: stretch; background: #fff; border: 2px solid var(--steel-500); border-radius: 4px; overflow: hidden; }
+.field .unit-input:focus-within { outline: 4px solid var(--steel-900); outline-offset: 2px; box-shadow: 0 0 0 8px var(--amber-hi); }
+.field input { flex: 1; min-width: 0; min-height: 58px; padding: 8px 12px; font-size: 1.35rem; font-weight: 700; border: 0; background: transparent; }
+.field input:focus-visible { outline: none; box-shadow: none; }
+.field .unit { display: flex; align-items: center; padding: 0 12px; white-space: nowrap; font-size: 0.92rem; font-weight: 800;
+  color: #fff; background: var(--steel-700); }
+.field .help { margin-top: 5px; font-size: 0.9rem; color: var(--muted); }
 .field.wide { grid-column: 1 / -1; }
-.field .seg { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-.field-error { color: var(--red-border); font-weight: 700; font-size: 0.95rem; margin-top: 6px; }
-.field.invalid .unit-input { border-color: var(--red-border); }
-.answer { border: 3px solid var(--green); background: var(--green-soft); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 16px; }
-.answer .q { font-weight: 700; color: var(--muted); }
-.answer .big { font-size: 2.2rem; font-weight: 800; line-height: 1.2; word-break: break-word; }
-.formula { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.95rem; white-space: pre-wrap;
-  word-break: break-word; background: #f7f3ec; border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin: 0 0 16px; }
-.warnings { background: var(--amber-bg); border: 2px solid var(--amber-border); border-radius: 10px; padding: 12px 16px 12px 36px; margin: 0 0 16px; }
-.warnings li { margin-bottom: 6px; }
-dl.extra { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 16px; }
-dl.extra dt { color: var(--muted); }
-dl.extra dd { margin: 0; font-weight: 700; }
-.ref { font-size: 0.9rem; color: var(--muted); }
-.disclaimer { font-size: 0.85rem; color: var(--muted); border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
-footer { color: var(--muted); font-size: 0.9rem; text-align: center; margin-top: 24px; }
+.field .seg { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.field-error { margin-top: 6px; font-weight: 800; font-size: 0.95rem; color: var(--red); }
+.field.invalid .unit-input { border-color: var(--red); border-width: 3px; }
+.field .primary { margin-bottom: 8px; }
+#tool-picker .choice { min-height: 72px; font-family: var(--font-heavy); font-weight: 900; font-size: 1.02rem;
+  text-transform: uppercase; letter-spacing: 0.03em; }
+#calc-body > h2 { margin-bottom: 6px; font-family: var(--font-heavy); font-weight: 900; font-size: 1.5rem; text-transform: uppercase; }
 
-@media (max-width: 600px) {
+.answer { margin: 8px 0 20px; padding: 18px 22px 22px; color: #fff; background: var(--steel-800);
+  border: 3px solid var(--steel-900); border-left: 12px solid var(--amber-hi); border-radius: 4px;
+  box-shadow: inset 0 0 0 2px var(--steel-600); }
+.answer .tag-line { font-family: var(--font-heavy); font-weight: 900; font-size: 0.85rem; text-transform: uppercase;
+  letter-spacing: 0.1em; color: var(--amber-hi); }
+.answer .q { margin: 2px 0 6px; font-weight: 700; color: #D5DCE3; }
+.answer .big { font-family: var(--font-mono); font-weight: 800; font-size: 2.5rem; line-height: 1.15; color: var(--amber-glow);
+  word-break: break-word; }
+.out-head { margin: 18px 0 8px; font-family: var(--font-heavy); font-weight: 900; font-size: 0.98rem; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--steel-800); }
+.formula { margin: 0 0 16px; padding: 14px 16px; white-space: pre-wrap; word-break: break-word; font-family: var(--font-mono);
+  font-size: 0.98rem; background: var(--concrete); border: 2px solid var(--border); border-left: 8px solid var(--steel-500); border-radius: 4px; }
+.warnings { margin: 0 0 16px; padding: 12px 16px 12px 40px; font-weight: 600; background: var(--amber-soft);
+  border: 2px solid var(--amber-line); border-left: 10px solid var(--amber); border-radius: 4px; }
+.warnings li { margin-bottom: 6px; }
+dl.extra { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0 0 16px; }
+dl.extra dt { color: var(--muted); }
+dl.extra dd { margin: 0; font-weight: 800; }
+.ref { font-size: 0.95rem; color: var(--muted); }
+.disclaimer { margin-top: 12px; padding-top: 12px; font-size: 0.88rem; color: var(--muted); border-top: 2px solid var(--border); }
+
+/* ---------------- Footer ---------------- */
+.site-footer { color: #D5DCE3; background: var(--steel-900); font-size: 0.95rem; }
+.site-footer .wrap { padding-top: 18px; padding-bottom: 24px; }
+.site-footer p { margin: 0 0 6px; }
+.site-footer a { color: var(--amber-glow); font-weight: 700; }
+
+@media (max-width: 640px) {
   body { font-size: 18px; }
-  .brand h1 { font-size: 1.6rem; }
-  .tab { font-size: 1.05rem; min-height: 60px; padding: 8px; }
-  .card { padding: 16px; }
+  .hero { background-position: 64% 40%; background-image:
+    linear-gradient(rgba(17, 24, 31, 0.86), rgba(17, 24, 31, 0.8)), url("/static/hero-linecrew.jpg"); }
+  .hero .wrap { min-height: 0; padding-top: 28px; padding-bottom: 30px; }
+  .hero h1 .h1-brand { font-size: 2.5rem; }
+  .hero h1 .h1-sub { font-size: 1.2rem; }
+  .hero .lead { font-size: 1.08rem; }
+  .tabs { gap: 10px; }
+  .tab { font-size: 1rem; min-height: 72px; padding: 8px 10px; }
+  .tab small { font-size: 0.8rem; }
+  .card { padding: 0 14px 16px; border-left-width: 8px; }
+  .card-head { margin: 0 -14px 16px; padding: 12px 14px; font-size: 1rem; }
   .chart li { grid-template-columns: 1fr; }
   dl.extra { grid-template-columns: 1fr; }
   dl.extra dd { margin-bottom: 6px; }
-  .answer .big { font-size: 1.8rem; }
+  .answer .big { font-size: 1.9rem; }
+  .calc-banner { background-image: linear-gradient(rgba(17, 24, 31, 0.84), rgba(17, 24, 31, 0.78)), url("/static/calc-lineman.jpg"); }
+  .calc-banner h2 { font-size: 1.55rem; }
+  .safety { font-size: 1rem; padding: 14px; }
 }
 </style>
 </head>
 <body>
-<header class="banner">
+<div class="hazard" aria-hidden="true"></div>
+<header class="hero">
   <div class="wrap">
-    <div class="brand">
-      <h1>StormSim</h1>
-      <span class="tag">Simulated planning &amp; training tool</span>
-    </div>
-    <p class="lead">Compare crew response plans for a simulated storm, or run quick line-crew field math.</p>
+    <span class="hero-badge">Simulated planning &amp; training tool</span>
+    <h1><span class="h1-brand">StormSim</span><span class="h1-sep"> - </span><span class="h1-sub">Utility Storm Dispatch &amp; Field Math</span></h1>
+    <p class="lead">Compare crew plans for a simulated storm, or run quick line-crew field math.</p>
   </div>
 </header>
+<div class="hazard" aria-hidden="true"></div>
+
+<nav class="tabbar" aria-label="Main sections">
+  <div class="wrap tabs" role="tablist" aria-label="Choose a tool">
+    <button class="tab" role="tab" id="tab-sim" aria-controls="panel-sim" aria-selected="true">Storm Dispatch Board<small>Compare 5 crew plans</small></button>
+    <button class="tab" role="tab" id="tab-calc" aria-controls="panel-calc" aria-selected="false" tabindex="-1">Field Math &amp; Safety<small>Sag, drop, fault, rigging, MAD</small></button>
+  </div>
+</nav>
 
 <main class="wrap" id="main">
   <noscript>
     <div class="error-box"><p><strong>This page needs JavaScript turned on.</strong> Please turn on JavaScript in your browser settings and reload the page.</p></div>
   </noscript>
 
-  <div class="tabs" role="tablist" aria-label="Choose a tool">
-    <button class="tab" role="tab" id="tab-sim" aria-controls="panel-sim" aria-selected="true">Storm Simulator</button>
-    <button class="tab" role="tab" id="tab-calc" aria-controls="panel-calc" aria-selected="false" tabindex="-1">Line Crew Calculators</button>
-  </div>
-
-  <!-- Storm Simulator -->
+  <!-- Storm Dispatch Board -->
   <section id="panel-sim" role="tabpanel" aria-labelledby="tab-sim">
     <div class="card">
-      <h2 class="step-title">1. Pick a storm</h2>
+      <h2 class="card-head"><span class="step" aria-hidden="true">1</span>Pick the storm</h2>
       <div class="choices" id="presets" role="group" aria-label="Storm presets">
-        <button type="button" class="choice" data-preset="light-wind" aria-pressed="false">Light Wind<small>A breezy day, a few outages</small></button>
-        <button type="button" class="choice" data-preset="major-windstorm" aria-pressed="true">Major Windstorm<small>Broken poles and lines down</small></button>
-        <button type="button" class="choice" data-preset="heavy-ice" aria-pressed="false">Heavy Ice Storm<small>Iced wires, trees down, slow roads</small></button>
+        <button type="button" class="choice" data-preset="light-wind" aria-pressed="false">Light Wind Callout<small>Breezy day, a few lines down</small></button>
+        <button type="button" class="choice" data-preset="major-windstorm" aria-pressed="true">Major Windstorm<small>Broken poles, wire on the ground</small></button>
+        <button type="button" class="choice" data-preset="heavy-ice" aria-pressed="false">Heavy Ice Storm<small>Iced wire, trees down, slow roads</small></button>
       </div>
+    </div>
 
-      <h2 class="step-title" style="margin-top:24px">2. Set the town and crews</h2>
-      <div class="group-label" id="size-label-text">Town Size</div>
+    <div class="card">
+      <h2 class="card-head"><span class="step" aria-hidden="true">2</span>Set the service area and crews</h2>
+      <div class="sub-label" id="size-label-text">Service Area Size</div>
       <div class="choices" id="sizes" role="radiogroup" aria-labelledby="size-label-text">
         <button type="button" class="choice" role="radio" data-size="small" aria-checked="false" tabindex="-1">Small<small>About 1 substation</small></button>
         <button type="button" class="choice" role="radio" data-size="medium" aria-checked="true">Medium<small>A typical town</small></button>
         <button type="button" class="choice" role="radio" data-size="large" aria-checked="false" tabindex="-1">Large<small>A small city</small></button>
       </div>
 
+      <div class="sub-label">Crews on the Board</div>
       <div class="controls">
-        <div class="control" data-stepper="line_crews" data-label="Number of Line Crews" data-hint="Crews that rebuild and re-energize lines."></div>
-        <div class="control" data-stepper="tree_crews" data-label="Number of Tree Crews" data-hint="Crews that clear trees off the lines."></div>
-        <div class="control" data-stepper="assessment_crews" data-label="Number of Damage Assessors" data-hint="People who drive out and check the damage first."></div>
+        <div class="control" data-stepper="line_crews" data-label="Line Crews" data-hint="Rebuild and re-energize lines."></div>
+        <div class="control" data-stepper="tree_crews" data-label="Tree Crews" data-hint="Clear trees off the lines."></div>
+        <div class="control" data-stepper="assessment_crews" data-label="Troublemen / Assessors" data-hint="Patrol first and size up the damage."></div>
       </div>
     </div>
 
-    <button type="button" class="primary" id="run">Run Storm Comparison</button>
+    <button type="button" class="primary" id="run">Run Crew Plan Comparison</button>
 
     <div id="sim-results" aria-live="polite"></div>
   </section>
 
-  <!-- Line Crew Calculators -->
+  <!-- Field Math & Safety -->
   <section id="panel-calc" role="tabpanel" aria-labelledby="tab-calc" hidden>
-    <div class="safety" role="note"><span class="icon" aria-hidden="true">&#9888;</span>
-      <span>For training and reference only - never use for live field decisions.</span></div>
+    <div class="calc-banner">
+      <div class="inner">
+        <h2>Field Math &amp; Safety</h2>
+        <p>Quick line-crew numbers. Pick a tool, check the example numbers, then press Calculate.</p>
+      </div>
+    </div>
+    <div class="safety-wrap">
+      <div class="safety" role="note"><span class="icon" aria-hidden="true">&#9888;</span>
+        <span>For training and reference only - never use for live field decisions.</span></div>
+    </div>
     <div class="card">
-      <h2 class="step-title">Pick a calculator</h2>
-      <div class="choices" id="tool-picker" role="group" aria-label="Calculators"></div>
+      <h2 class="card-head"><span class="step" aria-hidden="true">1</span>Pick a tool</h2>
+      <div class="choices" id="tool-picker" role="group" aria-label="Field math tools"></div>
     </div>
     <div class="card" id="calc-card">
+      <div class="card-head" aria-hidden="true"><span class="step">2</span>Enter the numbers</div>
       <div id="calc-body"></div>
     </div>
   </section>
-
-  <footer>StormSim __VERSION__ &middot; Runs on this computer only &middot; Simulated data, for planning practice and training.</footer>
 </main>
+
+<div class="hazard" aria-hidden="true"></div>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Photos: FEMA, public domain - see <a href="/static/ATTRIBUTION.md">/static/ATTRIBUTION.md</a>. All storm data is simulated.</p>
+    <p>StormSim __VERSION__ &middot; Runs on this computer only &middot; For planning practice and training.</p>
+  </div>
+</footer>
 
 <script>
 (function () {
@@ -273,6 +429,7 @@ footer { color: var(--muted); font-size: 0.9rem; text-align: center; margin-top:
   }
   function clear(node) { while (node.firstChild) { node.removeChild(node.firstChild); } }
   function $(id) { return document.getElementById(id); }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
   // ---------- fetch with timeout and friendly errors ----------
   function api(url, body) {
@@ -332,7 +489,7 @@ footer { color: var(--muted); font-size: 0.9rem; text-align: center; margin-top:
     });
   });
 
-  // ---------- storm simulator controls ----------
+  // ---------- storm dispatch board controls ----------
   var state = { preset: CONFIG.default_preset || "major-windstorm", size: "medium" };
   var presetButtons = Array.prototype.slice.call(document.querySelectorAll("#presets .choice"));
   presetButtons.forEach(function (b) {
@@ -393,7 +550,8 @@ footer { color: var(--muted); font-size: 0.9rem; text-align: center; margin-top:
     steppers[name] = value;
   });
 
-  // ---------- storm comparison ----------
+  // ---------- crew plan comparison ----------
+  var RUN_LABEL = "Run Crew Plan Comparison";
   var runBtn = $("run"), simOut = $("sim-results");
   var running = false;
 
@@ -405,14 +563,14 @@ footer { color: var(--muted); font-size: 0.9rem; text-align: center; margin-top:
     var body = { preset: state.preset, size: state.size, seeds: 3 };
     Object.keys(steppers).forEach(function (k) { body[k] = steppers[k](); });
     clear(simOut);
-    simOut.appendChild(loadingBox("Simulating the storm and trying all 5 crew plans… this takes a few seconds."));
+    simOut.appendChild(loadingBox("Simulating the storm and working all 5 crew plans… this takes a few seconds."));
     api("/api/compare", body).then(renderComparison, function (err) {
       clear(simOut);
       simOut.appendChild(errorBox(err.friendly ? err.message : "Something unexpected happened. Please try again.", runComparison));
     }).then(function () {
       running = false;
       runBtn.disabled = false;
-      runBtn.textContent = "Run Storm Comparison";
+      runBtn.textContent = RUN_LABEL;
     });
   }
   runBtn.addEventListener("click", runComparison);
@@ -428,46 +586,48 @@ footer { color: var(--muted); font-size: 0.9rem; text-align: center; margin-top:
   function renderComparison(d) {
     clear(simOut);
     var inp = d.inputs, town = d.town, bestKey = d.best.overall.key;
-    var heading = el("h2", { tabindex: "-1", text: "Results: " + inp.preset_label + ", " + inp.size_label.toLowerCase() + " town" });
-    simOut.appendChild(heading);
-    simOut.appendChild(el("p", { className: "summary", text:
-      "In this simulated storm about " + town.customers_out.toLocaleString() + " of " + town.customers.toLocaleString() +
-      " customers lost power, with about " + town.damage_spots + " damage spots to repair. You had " +
-      inp.line_crews + " line crew" + (inp.line_crews === 1 ? "" : "s") + ", " +
-      inp.tree_crews + " tree crew" + (inp.tree_crews === 1 ? "" : "s") + " and " +
-      inp.assessment_crews + " damage assessor" + (inp.assessment_crews === 1 ? "" : "s") +
-      ". Results are averaged over " + town.storms_averaged + " practice storm" + (town.storms_averaged === 1 ? "" : "s") + "." }));
+    var heading = el("h2", { className: "card-head", tabindex: "-1",
+                             text: "Results: " + inp.preset_label + ", " + inp.size_label.toLowerCase() + " service area" });
+    simOut.appendChild(el("div", { className: "card results-head" }, [
+      heading,
+      el("p", { className: "summary", text:
+        "In this simulated storm about " + town.customers_out.toLocaleString() + " of " + town.customers.toLocaleString() +
+        " customers lost power, with about " + plural(town.damage_spots, "damage spot", "damage spots") + " to repair. You had " +
+        plural(inp.line_crews, "line crew", "line crews") + ", " + plural(inp.tree_crews, "tree crew", "tree crews") + " and " +
+        plural(inp.assessment_crews, "troubleman / assessor", "troublemen / assessors") +
+        ". Results are averaged over " + plural(town.storms_averaged, "practice storm", "practice storms") + "." })
+    ]));
 
     simOut.appendChild(el("div", { className: "highlights" }, [
       highlight("Best Overall for Customers", d.best.overall),
-      highlight("Fastest for Hospitals & Water", d.best.critical),
+      highlight("Fastest for Critical Sites", d.best.critical),
       highlight("Fastest Total Cleanup", d.best.cleanup)
     ]));
 
     // Bar chart: average wait per customer (lower is better).
     var max = 0;
     d.plans.forEach(function (p) { if (p.saidi_hours > max) { max = p.saidi_hours; } });
-    var chart = el("ul", { className: "chart", "aria-label": "Average wait per customer for each plan. Shorter is better." });
+    var chart = el("ul", { className: "chart", "aria-label": "Average customer wait for each crew plan. Shorter is better." });
     d.plans.forEach(function (p) {
       var pct = max > 0 ? Math.max(1, Math.round(p.saidi_hours / max * 100)) : 1;
-      var bar = el("div", { className: "bar", "aria-hidden": "true", title: p.name + ": " + p.saidi_text });
+      var bar = el("div", { className: "bar", "aria-hidden": "true" });
       bar.style.width = "calc((100% - 12em) * " + (pct / 100) + ")";
       chart.appendChild(el("li", { className: p.key === bestKey ? "best" : null }, [
         el("span", { className: "name", text: p.name }),
         el("span", { className: "track" }, [bar, el("span", { className: "val", text: p.saidi_text })])
       ]));
     });
-    simOut.appendChild(el("div", { className: "card" }, [
-      el("h3", { text: "Average wait per customer" }),
-      el("p", { className: "hint", text: "Shorter bars are better. The best plan is green." }),
+    simOut.appendChild(el("div", { className: "card steel-accent" }, [
+      el("h3", { className: "card-head", text: "Average Customer Wait by Crew Plan" }),
+      el("p", { className: "hint", text: "Shorter bars are better. The best plan has the striped amber bar and the ★ BEST tag." }),
       chart
     ]));
 
     // Table
     var cols = [
-      ["Plan", null],
-      ["Average Wait per Customer (SAIDI)", "Average time each customer in town was without power."],
-      ["Hospitals & Shelters Restored", "Time until every hospital, water pump and shelter that lost power was back on."],
+      ["Crew Plan", "Lowest average wait is at the top."],
+      ["Average Wait per Customer (SAIDI)", "Average time each customer was without power."],
+      ["Critical Sites Back On", "Time until every hospital, water plant and shelter that lost power was back on."],
       ["All Power Restored", "Time until the last customer was back on."],
       ["Total Customer-Hours Out", "Every customer's hours without power, added up. Lower is better."]
     ];
@@ -484,22 +644,22 @@ footer { color: var(--muted); font-size: 0.9rem; text-align: center; margin-top:
         el("td", { text: p.customer_hours_text })
       ]);
     }));
-    simOut.appendChild(el("div", { className: "card" }, [
-      el("h3", { text: "All five plans side by side" }),
-      el("div", { className: "table-wrap", tabindex: "0", role: "region", "aria-label": "Plan comparison table" },
+    simOut.appendChild(el("div", { className: "card steel-accent" }, [
+      el("h3", { className: "card-head", text: "All Five Crew Plans Side by Side" }),
+      el("div", { className: "table-wrap", tabindex: "0", role: "region", "aria-label": "Crew plan comparison table" },
         [el("table", {}, [thead, tbody])]),
-      el("p", { className: "hint", text: "On a small screen, swipe the table sideways to see every column." })
+      el("p", { className: "hint table-hint", text: "On a small screen, swipe the table sideways to see every column." })
     ]));
 
     var notes = [el("strong", { text: "Please note: " }), d.note];
     if (inp.seeds < inp.seeds_requested) {
-      notes.push(" Large towns use " + inp.seeds + " practice storms to keep things quick.");
+      notes.push(" Large service areas use " + inp.seeds + " practice storms to keep things quick.");
     }
     simOut.appendChild(el("p", { className: "sim-note" }, notes));
     try { heading.focus({ preventScroll: true }); } catch (e) { /* older browsers */ }
   }
 
-  // ---------- calculators ----------
+  // ---------- field math ----------
   var picker = $("tool-picker"), calcBody = $("calc-body");
   var toolKeys = Object.keys(CONFIG.tools);
   var pickerButtons = {};
@@ -657,18 +817,19 @@ footer { color: var(--muted); font-size: 0.9rem; text-align: center; margin-top:
   function renderAnswer(box, d) {
     clear(box);
     box.appendChild(el("div", { className: "answer" }, [
+      el("div", { className: "tag-line", text: "Answer Readout" }),
       el("div", { className: "q", text: d.name }),
       el("div", { className: "big", text: d.answer })
     ]));
     if (d.warnings && d.warnings.length) {
-      box.appendChild(el("h3", { text: "Please read" }));
+      box.appendChild(el("h3", { className: "out-head", text: "Read before you use this" }));
       box.appendChild(el("ul", { className: "warnings" }, d.warnings.map(function (w) { return el("li", { text: w }); })));
     }
-    box.appendChild(el("h3", { text: "How it was worked out" }));
+    box.appendChild(el("h3", { className: "out-head", text: "Formula with your numbers" }));
     box.appendChild(el("pre", { className: "formula", text: d.formula }));
     var keys = Object.keys(d.extra || {});
     if (keys.length) {
-      box.appendChild(el("h3", { text: "Also worth knowing" }));
+      box.appendChild(el("h3", { className: "out-head", text: "Also worth knowing" }));
       var dl = el("dl", { className: "extra" });
       keys.forEach(function (k) {
         dl.appendChild(el("dt", { text: humanKey(k) }));
@@ -681,7 +842,7 @@ footer { color: var(--muted); font-size: 0.9rem; text-align: center; margin-top:
   }
 
   if (toolKeys.length) { showTool(toolKeys[0], false); }
-  else { calcBody.appendChild(errorBox("The calculators couldn't be loaded. Please reload the page.", function () { location.reload(); })); }
+  else { calcBody.appendChild(errorBox("The field math tools couldn't be loaded. Please reload the page.", function () { location.reload(); })); }
 
   // Show results straight away for the default storm.
   runComparison();

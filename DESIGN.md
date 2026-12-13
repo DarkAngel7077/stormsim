@@ -362,6 +362,7 @@ form fields and the server's validation come from one table (`TOOLS`).
 | Endpoint | Does |
 |---|---|
 | `GET /` | the page |
+| `GET /static/<name>` | only `hero-linecrew.jpg`, `bg-powerlines.jpg`, `calc-lineman.jpg` (`image/jpeg`, cached for a day) and `ATTRIBUTION.md` (`text/plain`); anything else is a 404 |
 | `GET /api/health` | `{"status": "ok", "version": ...}` |
 | `GET` or `POST /api/compare` | `preset`, `size`, `line_crews`, `tree_crews`, `assessment_crews`, `seeds` -> the five plans plus best overall (lowest SAIDI), fastest for critical sites, fastest total cleanup |
 | `GET` or `POST /api/fieldcalc/<tool>` | `sag`, `voltage-drop`, `fault-current`, `transformer`, `sling`, `mad` -> answer, units, formula with numbers, warnings, reference, disclaimer |
@@ -369,7 +370,7 @@ form fields and the server's validation come from one table (`TOOLS`).
 **No new math.** `/api/compare` calls `scenario.compare` and
 `/api/fieldcalc/*` calls the `stormsim.fieldcalc` functions; the web layer
 only checks input, picks the three highlights and turns hours into words.
-"Fastest for Hospitals & Water" ranks plans by the time until every
+"Fastest for Critical Sites" (hospitals, water plants, shelters) ranks plans by the time until every
 critical site that lost power is back (`critical_max_hours`), which is the
 number shown in the table.
 
@@ -380,7 +381,10 @@ requests are cached. Request bodies over 16 KB are refused. Bad input
 (missing, not a number, NaN, infinity, negative, out of range, unknown
 calculator, broken JSON) gets HTTP 400 with `{"error": "<plain English>"}`;
 anything unexpected gets a generic 500 message, never a traceback. Nothing
-is served from disk by path, responses carry `nosniff`, a strict
+is served from disk by path: `/static/` looks the raw name up in a fixed
+four-entry whitelist and reads it with `importlib.resources` (so it works
+from an installed wheel), so `../`, `%2e%2e`, backslashes and absolute
+paths can't reach anything else, responses carry `nosniff`, a strict
 Content-Security-Policy (the inline script is allowed by its hash) and
 `frame-ancestors 'none'`, and the page writes all data with `textContent`,
 never as HTML.
@@ -394,7 +398,15 @@ never as HTML.
   (Backbone)", column headings like "Average Wait per Customer (SAIDI)" with
   a short note under each heading (visible on phones, not hover-only), and
   times in hours or days.
-* High-contrast light theme, 18-19 px text, buttons at least 48 px tall,
+* A rugged utility storm-room look instead of a clinical one: steel and
+  charcoal (#1A2129, #2A343E), hard-hat amber (#D97706, #F59E0B), safety
+  orange (#C2410C) for the main action buttons, light work cards with thick
+  amber left bars, CSS hazard stripes, heavy uppercase labels from system
+  fonts (no web fonts) and three public-domain FEMA line-crew photos. The
+  page backdrop photo is a fixed, darkened pseudo-element layer (not
+  `background-attachment: fixed`, which iOS ignores), and every piece of
+  text sits on a solid card or a dark scrim, never directly on a photo.
+* High-contrast colors (WCAG AA or better), 18-19 px text, buttons at least 48 px tall,
   visible focus outlines, real labels, ARIA roles for tabs and radio groups,
   keyboard arrow-key support, and a layout that works on a phone.
 * Calculators come filled in with realistic examples, units sit next to
