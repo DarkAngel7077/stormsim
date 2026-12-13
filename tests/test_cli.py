@@ -4,6 +4,7 @@ import argparse
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -113,3 +114,23 @@ def test_format_helpers():
     table = format_table(["Name", "N"], [["a", "1"], ["bbb", "22"]])
     assert table.splitlines() == ["Name   N", "----  --", "a      1", "bbb   22"]
     assert plural(1, "feeder") == "1 feeder" and plural(2, "feeder") == "2 feeders"
+
+
+@pytest.mark.parametrize("option", ["--speed-kmh", "--horizon"])
+@pytest.mark.parametrize("value", ["nan", "inf", "0", "-5"])
+def test_non_finite_or_non_positive_floats_are_errors(capsys, option, value):
+    with pytest.raises(SystemExit) as exc:
+        main(["run", option, value, *SMALL])
+    assert exc.value.code == 2
+    assert "finite number > 0" in capsys.readouterr().err
+
+
+def test_sample_benchmark_matches_live_output(capsys):
+    # docs/sample-benchmark.txt (also quoted in the README) must stay byte-for-byte what the
+    # CLI prints. Run in CI on Python 3.10-3.13, this also catches any change in the seeded
+    # random streams between Python versions.
+    path = Path(__file__).resolve().parent.parent / "docs" / "sample-benchmark.txt"
+    command, expected = path.read_text().split("\n", 1)
+    assert command == "$ stormsim compare --seeds 1-5 --storm wind --severity severe"
+    out = run_cli(capsys, *command.split()[2:])
+    assert out == expected

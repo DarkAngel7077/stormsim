@@ -8,7 +8,7 @@ everything downstream of X loses power until that fault is repaired.
 
 Node kinds, from the source outward:
 
-* ``substation``  - the source; never faulted in v0.1.
+* ``substation``  - the source; never faulted.
 * ``backbone``    - a section of a feeder's three-phase main line (trunk).
 * ``lateral``     - a fused tap where a single-phase lateral leaves the trunk.
 * ``transformer`` - a pole-mounted distribution transformer serving customers.

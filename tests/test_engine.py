@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from helpers import DEPOT, SLOW, crews, line_fault
@@ -134,3 +136,44 @@ def test_full_storm_restores_everyone_and_is_reproducible():
     assert a.to_dict() == b.to_dict()
     # every work step of every fault was done exactly once
     assert len(a.assignments) == sum(len(f.steps) for f in damage.faults)
+
+
+def test_partial_outage_saidi_saifi_caidi_hand_computed(tiny_grid):
+    # Two lateral faults: L1 (T1+T2 = 15 customers) and L2 (T4 = 8). B1/B2/T3 stay on,
+    # so 23 of 43 customers are out. One line crew, largest-outage: L1 first.
+    #   L1: depot (0,0) -> (1,1) = sqrt(2) km / 10 km/h = 0.141421 h, + 1 h work -> t1 = 1.141421 h
+    #   L2: (1,1) -> (2,1) = 1 km = 0.1 h, + 2 h work -> t2 = 1.141421 + 2.1 = 3.241421 h
+    #   CHI   = 15 * 1.141421 + 8 * 3.241421 = 17.121320 + 25.931371 = 43.052691 customer-hours
+    #   SAIDI = 43.052691 * 60 / 43 = 60.0735 min
+    #   SAIFI = 23 / 43 = 0.534884
+    #   CAIDI = 43.052691 * 60 / 23 = 112.3114 min (= SAIDI / SAIFI)
+    faults = [line_fault("F1", "L1", 1.0, 1.0, 1.0), line_fault("F2", "L2", 2.0, 1.0, 2.0)]
+    result = run(tiny_grid, faults)
+    m = result.metrics
+    assert [a.fault_id for a in result.assignments] == ["F1", "F2"]
+    assert result.node_restore_hours["T1"] == pytest.approx(1.141421, abs=1e-6)
+    assert result.node_restore_hours["T4"] == pytest.approx(3.241421, abs=1e-6)
+    assert "T3" not in result.node_restore_hours  # never lost power
+    assert m.customers_interrupted == 23
+    assert m.customer_hours == pytest.approx(43.052691, abs=1e-6)
+    assert m.saidi_min == pytest.approx(60.0735, abs=1e-4)
+    assert m.saifi == pytest.approx(0.534884, abs=1e-6)
+    assert m.caidi_min == pytest.approx(112.3114, abs=1e-4)
+    assert m.caidi_min == pytest.approx(m.saidi_min / m.saifi)
+    (hospital,) = m.facilities
+    assert hospital.restored_hours == pytest.approx(3.241421, abs=1e-6)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, 0.0, -1.0])
+def test_non_finite_or_non_positive_inputs_rejected(bad):
+    # A NaN finish time would never compare equal in the event loop, so it must be refused up front.
+    with pytest.raises(ValueError):
+        TravelModel(speed_kmh=bad)
+    with pytest.raises(ValueError):
+        Fault("F1", FaultType.DOWNED_SPAN, "B1", 0.0, 0.0, (WorkStep(CrewType.LINE, bad),))
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -1.0])
+def test_bad_horizon_rejected(tiny_grid, bad):
+    with pytest.raises(ValueError, match="horizon"):
+        run(tiny_grid, [], horizon=bad)

@@ -10,6 +10,29 @@ from stormsim.fieldcalc import MAD_TABLE, FieldCalcError, minimum_approach_dista
 from stormsim.fieldcalc.mad import find_tier, table_rows
 
 
+# Every row of 29 CFR 1910.269 Table R-6 "Alternative Minimum Approach Distances for
+# Voltages of 72.5 kV and Less" (identical to 1926.960 Table V-5), typed in from the
+# eCFR text (current as of 2026-12-01), NOT copied from mad.py:
+# (tier, p-g m, p-g ft, p-p m, p-p ft); None = "Avoid Contact".
+OFFICIAL_TABLE_R6 = [
+    ("0.050 to 0.300 kV", None, None, None, None),
+    ("0.301 to 0.750 kV", 0.33, 1.09, 0.33, 1.09),
+    ("0.751 to 5.0 kV", 0.63, 2.07, 0.63, 2.07),
+    ("5.1 to 15.0 kV", 0.65, 2.14, 0.68, 2.24),
+    ("15.1 to 36.0 kV", 0.77, 2.53, 0.89, 2.92),
+    ("36.1 to 46.0 kV", 0.84, 2.76, 0.98, 3.22),
+    ("46.1 to 72.5 kV", 1.00, 3.29, 1.20, 3.94),
+]
+
+
+def test_table_matches_official_table_r6_exactly():
+    actual = [
+        (t.label, t.phase_to_ground_m, t.phase_to_ground_ft, t.phase_to_phase_m, t.phase_to_phase_ft)
+        for t in MAD_TABLE
+    ]
+    assert actual == OFFICIAL_TABLE_R6
+
+
 @pytest.mark.parametrize("kv, tier, p2p_ft, p2g_ft", [
     (0.12, "0.050 to 0.300 kV", None, None),
     (0.48, "0.301 to 0.750 kV", 1.09, 1.09),
@@ -17,8 +40,8 @@ from stormsim.fieldcalc.mad import find_tier, table_rows
     (12.47, "5.1 to 15.0 kV", 2.24, 2.14),
     (24.94, "15.1 to 36.0 kV", 2.92, 2.53),
     (34.5, "15.1 to 36.0 kV", 2.92, 2.53),
-    (46, "36.1 to 46.0 kV", 3.25, 2.76),
-    (69, "46.1 to 72.5 kV", 4.47, 3.29),
+    (46, "36.1 to 46.0 kV", 3.22, 2.76),
+    (69, "46.1 to 72.5 kV", 3.94, 3.29),
 ])
 def test_common_voltages(kv, tier, p2p_ft, p2g_ft):
     r = minimum_approach_distance(kv)
@@ -77,8 +100,18 @@ def test_never_for_field_use_warning_always_present():
 
 def test_reference_cites_osha_and_snapshot_caveat():
     ref = minimum_approach_distance(12.47).reference
-    for phrase in ["1910.269", "Table R-6", "1926.960", "1910.333", "2014", "EDUCATIONAL SNAPSHOT", "verify"]:
+    for phrase in ["1910.269", "Table R-6", "Alternative Minimum Approach Distances", "1926.960",
+                   "Table V-5", "1910.333", "eCFR", "EDUCATIONAL SNAPSHOT", "verify"]:
         assert phrase in ref
+    # Table R-3 / V-2 are the equation tables, not this one.
+    assert "V-2" not in ref and "AC Live-Line Work" not in ref
+
+
+def test_table_footnotes_always_present():
+    for kv in (0.24, 12.47, 69):
+        warnings = " ".join(minimum_approach_distance(kv).warnings)
+        assert "900 m (3,000 ft)" in warnings and "Table R-5" in warnings
+        assert "single-phase" in warnings and "voltage-to-ground" in warnings
 
 
 def test_voltage_to_ground_shown():

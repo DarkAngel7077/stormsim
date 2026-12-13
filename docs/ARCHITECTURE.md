@@ -60,8 +60,11 @@ backbone section 3 of feeder 2 at substation 1.
 Every random choice comes from a `random.Random` seeded with a string such as
 `"stormsim-grid:42"` or `"stormsim-storm:42"`. String seeds are hashed with
 SHA-512 by the standard library, independent of `PYTHONHASHSEED`, so results
-are identical across processes and machines. (The generator methods used
-are ones the standard library keeps stable between releases.) The grid and
+are identical across processes and machines. Python formally guarantees
+only `random()` itself to be stable between releases; methods such as
+`randint`, `choices` and `sample` have not changed in the supported versions,
+and `tests/test_cli.py::test_sample_benchmark_matches_live_output` pins a
+full benchmark so CI on Python 3.10-3.13 would catch any drift. The grid and
 the storm use separate streams, so changing storm settings never changes the
 grid for the same seed. Nothing iterates over an unordered `set` when the
 order could affect results; all strategy ties break on fault id.
@@ -139,11 +142,14 @@ fault that was not offered raises an error, which keeps strategies honest.
   facility placement, fault types matching node kinds, quarter-hour
   durations, damage rising with severity, every work step done exactly once.
 * Reproducibility: the same seed gives identical results and JSON output.
+* Hand-worked SAIDI / SAIFI / CAIDI for a partial outage driven through the
+  whole engine, not just the metric functions.
 * Edge cases: no damage, one fault, a missing crew type, no crews at all,
-  simultaneous completions.
+  simultaneous completions, NaN/infinite travel, durations and horizon.
 * CLI tests through `main()` and one through `python -m stormsim`.
 * `fieldcalc`: every formula checked against hand-worked numbers (arithmetic
-  in the test comments), every hard/soft limit at its boundary, invalid
+  in the test comments), the MAD table pinned row by row to OSHA Table R-6,
+  every hard/soft limit at its boundary, invalid
   input (zero, negative, NaN, inf, wrong types), and each CLI subcommand in
   text and `--json` form including exit code 2 on bad input.
 

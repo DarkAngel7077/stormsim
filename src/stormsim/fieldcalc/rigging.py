@@ -15,9 +15,9 @@ the minimum sling angle. This module:
 * warns below 45 degrees (:data:`WARN_ANGLE_DEG`),
 * assumes the load is shared equally, with the center of gravity under the hook.
 
-For three- and four-leg bridles, common practice (ASME B30.9, many
-employers' rigging rules) is to assume only two legs carry the load, because
-leg lengths are never exactly equal. A warning says so; pass ``legs=2`` for
+For three- and four-leg bridles, a common conservative rigging practice
+(found in many rigging handbooks and employers' rules) is to assume only two
+legs carry the load, because leg lengths are never exactly equal. A warning says so; pass ``legs=2`` for
 the conservative figure. Hitch type (choker, basket) reduces the sling's
 rated capacity further and is not modelled here; use the rated capacity from
 the sling tag for the hitch and angle actually used.
@@ -37,9 +37,10 @@ MAX_LEGS = 4
 
 REFERENCE = (
     "Sling angle (load angle) factor 1/sin(theta), theta measured from horizontal; tension per "
-    "leg = (W/n)/sin(theta). See ASME B30.9 (Slings) and OSHA 29 CFR 1910.184 / 1926.251 sling "
-    "capacity tables, which use the same angle factors. Equal load sharing assumed; always use "
-    "the rated capacity on the sling tag for the actual hitch and angle."
+    "leg = (W/n)/sin(theta) (statics of a symmetric bridle; see any rigging handbook or "
+    "ASME B30.9, Slings). OSHA 29 CFR 1910.184 and 1926.251 require slings to be used within "
+    "their marked rated capacity for the hitch and angle. Equal load sharing assumed; always "
+    "use the rated capacity on the sling tag for the actual hitch and angle."
 )
 
 

@@ -78,8 +78,9 @@ class Fault:
     def __post_init__(self) -> None:
         if not self.steps:
             raise ValueError(f"fault {self.id} needs at least one work step")
-        if any(step.hours <= 0 for step in self.steps):
-            raise ValueError(f"fault {self.id} has a non-positive step duration")
+        # Reject NaN/inf too: a NaN finish time never compares equal in the event loop.
+        if any(not (math.isfinite(step.hours) and step.hours > 0) for step in self.steps):
+            raise ValueError(f"fault {self.id} needs finite, positive step durations")
 
     @property
     def total_work_hours(self) -> float:

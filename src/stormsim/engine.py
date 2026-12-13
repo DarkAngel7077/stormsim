@@ -58,8 +58,9 @@ class TravelModel:
     speed_factor: float = 1.0
 
     def __post_init__(self) -> None:
-        if self.speed_kmh <= 0 or self.road_factor <= 0 or self.speed_factor <= 0:
-            raise ValueError("travel parameters must be positive")
+        params = (self.speed_kmh, self.road_factor, self.speed_factor)
+        if not all(math.isfinite(p) and p > 0 for p in params):
+            raise ValueError("travel parameters must be finite and positive")
 
     def hours(self, x1: float, y1: float, x2: float, y2: float) -> float:
         km = math.hypot(x2 - x1, y2 - y1) * self.road_factor
@@ -251,6 +252,8 @@ def simulate(
         strategy = get_strategy(strategy)
     if not isinstance(strategy, Strategy):
         raise TypeError("strategy must be a Strategy instance or a registered name")
+    if not (math.isfinite(horizon_hours) and horizon_hours >= 0):
+        raise ValueError("horizon_hours must be a finite number >= 0")
     crews = crews or CrewConfig()
     travel = travel or TravelModel()
     depot = depot or default_depot(grid)

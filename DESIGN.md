@@ -282,7 +282,7 @@ a line crew or apprentice works with. It is independent of the simulator.
 | `fault.py` | bolted secondary fault current | I_FL = kVA·1000/(√3·V) or kVA·1000/V; I_sc = I_FL/(Z%/100) |
 | `transformer.py` | kVA sizing and full-load amps | kVA = kW·DF/pf·(1 + growth), next standard size |
 | `rigging.py` | sling leg tension | T = (W/n)/sin θ, θ from horizontal; load factor = T/WLL |
-| `mad.py` | minimum approach distance | lookup in an educational snapshot of OSHA 1910.269 Table R-6, <= 72.5 kV |
+| `mad.py` | minimum approach distance | lookup in an educational snapshot of OSHA 1910.269 Table R-6 (= 1926.960 Table V-5), 0.05-72.5 kV |
 
 ### Design rules
 
@@ -310,11 +310,16 @@ a line crew or apprentice works with. It is independent of the simulator.
    from the catenary (and reports the exact catenary sag). Voltage drop
    above 3 % / 5 % warns with the NEC informational-note context.
    Voltages outside the MAD table raise instead of guessing.
-6. **Honest about uncertainty.** The MAD table contains only the tiers up to
-   72.5 kV, where Table R-6 does not depend on a transient overvoltage
-   factor. It is labelled an educational snapshot with the publication date
-   of the source, and every MAD result carries a "never use for live field
-   decisions" warning.
+6. **Honest about uncertainty.** The MAD table is Table R-6, "Alternative
+   Minimum Approach Distances for Voltages of 72.5 kV and Less", which
+   footnote 1 to Table R-3 allows in place of the R-3 equations. The tiers
+   above 72.5 kV (Table R-7) depend on a transient overvoltage analysis and
+   are deliberately left out. The table is labelled an educational snapshot
+   with the date it was checked against the eCFR, a test pins every row to
+   the published values, and every MAD result carries a "never use for live
+   field decisions" warning plus Table R-6's two footnotes (elevation
+   <= 900 m / 3,000 ft, and voltage-to-ground for single-phase systems in
+   the lowest tiers).
 7. **The disclaimer travels with the output.** It is in the package
    docstring, at the top of every `stormsim fieldcalc` text output, and under
    a `"disclaimer"` key in every `--json` output.

@@ -43,8 +43,8 @@ def run_scenario(scenario: Scenario, strategy: str = "weighted", built: tuple[Gr
     )
 
 
-# Metrics averaged in a comparison: (attribute, label). Lower is better for all
-# except pct_restored_24h.
+# ReliabilityMetrics attributes averaged in a comparison. Lower is better for
+# all except pct_restored_24h.
 _AVERAGED = (
     "saidi_min", "saifi", "caidi_min", "customer_hours", "etr_hours",
     "pct_restored_24h", "critical_avg_hours", "critical_max_hours", "crew_utilization_pct",

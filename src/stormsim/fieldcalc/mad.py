@@ -1,12 +1,22 @@
 """Minimum approach distance (MAD) lookup - EDUCATIONAL SNAPSHOT ONLY.
 
-This is a small, frozen copy of the AC tiers up to 72.5 kV phase-to-phase in
-OSHA 29 CFR 1910.269 Table R-6 ("AC Live-Line Work Minimum Approach
-Distance"; the same values appear in 1926.960 Table V-2), as published in the
-2014 final rule, for elevations up to 900 m (3,000 ft). In this voltage range
-the table does not depend on a transient overvoltage factor. Tiers above
-72.5 kV (which do depend on it) and DC are intentionally NOT included;
-those voltages raise :class:`~stormsim.fieldcalc.result.FieldCalcError`.
+This is a small, frozen copy of every row of OSHA 29 CFR 1910.269
+Table R-6, "Alternative Minimum Approach Distances for Voltages of 72.5 kV and
+Less". Footnote 1 to Table R-3 lets employers use Table R-6 instead of
+computing distances with the Table R-3 equations. The identical table is
+29 CFR 1926.960 Table V-5 (construction). Values were checked row by row
+against the eCFR text of both sections (current as of 2026-12-01).
+
+Table R-6 footnotes, which this module repeats as a warning:
+
+1. The distances are valid only at elevations of 900 m (3,000 ft) or less;
+   above that, multiply by the Table R-5 altitude correction factor.
+2. For single-phase systems, use voltage-to-ground (this footnote is attached
+   to the two lowest tiers, 0.050-0.300 kV and 0.301-0.750 kV).
+
+Tiers above 72.5 kV (Table R-7, which depends on the transient overvoltage
+analysis) and DC (Table R-8) are intentionally NOT included; those voltages
+raise :class:`~stormsim.fieldcalc.result.FieldCalcError`.
 
 For each tier the module reports:
 
@@ -19,7 +29,7 @@ For each tier the module reports:
   have separate, larger clearances under 1926 Subpart CC.)
 
 **Never use this module for live field decisions.** Regulations, consensus
-standards (NESC Rule 431 and Table 431-1) and utility work rules change and
+standards (NESC Part 4, Rule 431) and utility work rules change and
 add conditions (altitude correction, tool insulation, the employer's
 engineering analysis). Always work from the current official tables and your
 employer's rules.
@@ -35,11 +45,8 @@ from .result import CalcResult, FieldCalcError, fmt, positive
 #: Unqualified-person distance (ft) for lines up to 50 kV to ground, 1910.333(c)(3)(i).
 UNQUALIFIED_FT = 10.0
 
-#: Date the snapshot below was taken from (publication of the 2014 final rule).
-SNAPSHOT_NOTE = (
-    "values as published in the OSHA final rule 'Electric Power Generation, Transmission, and "
-    "Distribution; Electrical Protective Equipment' (Federal Register, April 11, 2014)"
-)
+#: Where and when the table below was checked against the official text.
+SNAPSHOT_NOTE = "values checked against the eCFR text of 29 CFR 1910.269 and 1926.960 as of 2026-12-01"
 
 
 @dataclass(frozen=True)
@@ -62,7 +69,7 @@ class MadTier:
     phase_to_phase_ft: float | None
 
 
-#: OSHA 1910.269 Table R-6 tiers up to 72.5 kV (educational snapshot).
+#: OSHA 1910.269 Table R-6 (= 1926.960 Table V-5), every row (educational snapshot).
 MAD_TABLE: tuple[MadTier, ...] = (
     #       label                low    high   p-g m  p-g ft  p-p m  p-p ft
     MadTier("0.050 to 0.300 kV", 0.050, 0.300, None, None, None, None),
@@ -70,8 +77,8 @@ MAD_TABLE: tuple[MadTier, ...] = (
     MadTier("0.751 to 5.0 kV", 0.750, 5.0, 0.63, 2.07, 0.63, 2.07),
     MadTier("5.1 to 15.0 kV", 5.0, 15.0, 0.65, 2.14, 0.68, 2.24),
     MadTier("15.1 to 36.0 kV", 15.0, 36.0, 0.77, 2.53, 0.89, 2.92),
-    MadTier("36.1 to 46.0 kV", 36.0, 46.0, 0.84, 2.76, 0.99, 3.25),
-    MadTier("46.1 to 72.5 kV", 46.0, 72.5, 1.00, 3.29, 1.36, 4.47),
+    MadTier("36.1 to 46.0 kV", 36.0, 46.0, 0.84, 2.76, 0.98, 3.22),
+    MadTier("46.1 to 72.5 kV", 46.0, 72.5, 1.00, 3.29, 1.20, 3.94),
 )
 
 MIN_KV = MAD_TABLE[0].low_kv
@@ -83,10 +90,18 @@ NEVER_FOR_FIELD_USE = (
     "before any work near energized parts."
 )
 
+#: The two Table R-6 footnotes, carried on every result.
+TABLE_FOOTNOTES = (
+    "Table R-6 footnotes: distances apply only at elevations of 900 m (3,000 ft) or less (above "
+    "that, multiply by the Table R-5 altitude correction factor); for single-phase systems in the "
+    "two lowest tiers (up to 0.750 kV), use voltage-to-ground."
+)
+
 REFERENCE = (
-    "29 CFR 1910.269(l)(3) and Table R-6, 'AC Live-Line Work Minimum Approach Distance' "
-    "(same values in 29 CFR 1926.960 Table V-2), nominal phase-to-phase voltage tiers up to "
-    f"72.5 kV, elevation <= 900 m (3,000 ft); {SNAPSHOT_NOTE}. Unqualified-person distance: "
+    "29 CFR 1910.269(l)(3) and Table R-6, 'Alternative Minimum Approach Distances for Voltages "
+    "of 72.5 kV and Less' (permitted by footnote 1 to Table R-3; identical to 29 CFR 1926.960 "
+    "Table V-5), nominal phase-to-phase voltage, elevation <= 900 m (3,000 ft); "
+    f"{SNAPSHOT_NOTE}. Unqualified-person distance: "
     "29 CFR 1910.333(c)(3)(i) (10 ft for <= 50 kV to ground). EDUCATIONAL SNAPSHOT - verify "
     "against the current OSHA/NESC tables and your utility's standards; regulations may have "
     "been amended since this snapshot."
@@ -164,12 +179,12 @@ def minimum_approach_distance(voltage_kv: float) -> CalcResult:
             "voltage_to_ground_kv": round(v_lg, 3),
             "snapshot": SNAPSHOT_NOTE,
         },
-        warnings=(NEVER_FOR_FIELD_USE,),
+        warnings=(NEVER_FOR_FIELD_USE, TABLE_FOOTNOTES),
     )
 
 
 def table_rows() -> list[dict]:
-    """The whole educational table as plain dicts (for ``--json`` / docs)."""
+    """The whole educational table as plain, JSON-serialisable dicts."""
     return [
         {
             "tier": t.label,

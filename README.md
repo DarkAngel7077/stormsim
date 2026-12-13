@@ -219,7 +219,7 @@ Restoration curve (customers still out)
 | `fault-current` | bolted fault current at a transformer secondary (infinite-bus upper bound) | I_sc = I_FL / (Z%/100) |
 | `transformer` | required kVA, next standard size, full-load amps | kVA = kW·DF/pf·(1 + growth) |
 | `sling` | sling leg tension and load vs WLL; rejects < 30°, warns < 45° | T = (W/n)/sin θ |
-| `mad` | minimum approach distance, educational snapshot of OSHA Table R-6 up to 72.5 kV | table lookup |
+| `mad` | minimum approach distance, educational snapshot of OSHA 1910.269 Table R-6 (= 1926.960 Table V-5), 0.05-72.5 kV | table lookup |
 
 Every result carries the formula with your numbers substituted, a reference,
 the inputs, secondary values and warnings, and every subcommand takes
@@ -313,11 +313,12 @@ Warnings:
     make this lift as rigged.
 
 Reference: Sling angle (load angle) factor 1/sin(theta), theta measured from
-           horizontal; tension per leg = (W/n)/sin(theta). See ASME B30.9
-           (Slings) and OSHA 29 CFR 1910.184 / 1926.251 sling capacity tables,
-           which use the same angle factors. Equal load sharing assumed;
-           always use the rated capacity on the sling tag for the actual hitch
-           and angle.
+           horizontal; tension per leg = (W/n)/sin(theta) (statics of a
+           symmetric bridle; see any rigging handbook or ASME B30.9, Slings).
+           OSHA 29 CFR 1910.184 and 1926.251 require slings to be used within
+           their marked rated capacity for the hitch and angle. Equal load
+           sharing assumed; always use the rated capacity on the sling tag for
+           the actual hitch and angle.
 ```
 
 `stormsim fieldcalc voltage-drop --phases 1 --current 100 --length 250 --r 0.2 --x 0.05 --pf 0.8 --voltage 240 --json`:
@@ -390,24 +391,27 @@ Also:
   qualified_rule                minimum approach distance
   unqualified_ft                10
   voltage_to_ground_kv          7.2
-  snapshot                      values as published in the OSHA final rule 'Electric Power Generation, Transmission, and Distribution; Electrical Protective Equipment' (Federal Register, April 11, 2014)
+  snapshot                      values checked against the eCFR text of 29 CFR 1910.269 and 1926.960 as of 2026-12-01
 
 Warnings:
   ! NEVER USE THIS FOR LIVE FIELD DECISIONS. Educational snapshot only -
     verify against the current OSHA 1910.269 / 1926 Subpart V tables, NESC
     Rule 431 and your utility's work rules before any work near energized
     parts.
+  ! Table R-6 footnotes: distances apply only at elevations of 900 m (3,000
+    ft) or less (above that, multiply by the Table R-5 altitude correction
+    factor); for single-phase systems in the two lowest tiers (up to 0.750
+    kV), use voltage-to-ground.
 
-Reference: 29 CFR 1910.269(l)(3) and Table R-6, 'AC Live-Line Work Minimum
-           Approach Distance' (same values in 29 CFR 1926.960 Table V-2),
-           nominal phase-to-phase voltage tiers up to 72.5 kV, elevation <=
-           900 m (3,000 ft); values as published in the OSHA final rule
-           'Electric Power Generation, Transmission, and Distribution;
-           Electrical Protective Equipment' (Federal Register, April 11,
-           2014). Unqualified-person distance: 29 CFR 1910.333(c)(3)(i) (10 ft
-           for <= 50 kV to ground). EDUCATIONAL SNAPSHOT - verify against the
-           current OSHA/NESC tables and your utility's standards; regulations
-           may have been amended since this snapshot.
+Reference: 29 CFR 1910.269(l)(3) and Table R-6, 'Alternative Minimum Approach
+           Distances for Voltages of 72.5 kV and Less' (permitted by footnote
+           1 to Table R-3; identical to 29 CFR 1926.960 Table V-5), nominal
+           phase-to-phase voltage, elevation <= 900 m (3,000 ft); values
+           checked against the eCFR text of 29 CFR 1910.269 and 1926.960 as of
+           2026-12-01. Unqualified-person distance: 29 CFR 1910.333(c)(3)(i)
+           (10 ft for <= 50 kV to ground). EDUCATIONAL SNAPSHOT - verify
+           against the current OSHA/NESC tables and your utility's standards;
+           regulations may have been amended since this snapshot.
 ```
 
 Invalid input, `stormsim fieldcalc sling --load 1000 --angle 25`:
@@ -438,9 +442,9 @@ come back the moment the last fault on their path is repaired.
 
 | Preset | Substations | Feeders | Transformers (seeds 1-20) | Customers (seeds 1-20) |
 |---|---|---|---|---|
-| small | 1 | 2 | 14-60 | 90-420 |
-| medium | 2 | 6 | 175-290 | 1,200-1,850 |
-| large | 4 | 16 | 720-870 | 4,500-5,700 |
+| small | 1 | 2 | 14-60 | 91-423 |
+| medium | 2 | 6 | 175-287 | 1,219-1,845 |
+| large | 4 | 16 | 721-870 | 4,509-5,724 |
 
 ### The storm
 
@@ -545,13 +549,16 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-368 deterministic tests. 97 cover the simulator: grid topology and
+387 deterministic tests. 114 cover the simulator: grid topology and
 upstream/downstream dependency, seeded reproducibility, the storm model,
 every dispatch strategy (including hand-worked cases where strategies must
-disagree), metric formulas checked against hand calculations, edge cases (no
-damage, one fault, missing crew types, no crews) and the CLI. 271 cover
+disagree), SAIDI/SAIFI/CAIDI checked against hand calculations (including a partial
+outage worked through the engine), edge cases (no damage, one fault,
+missing crew types, no crews, NaN/infinite inputs) and the CLI, including a
+check that the sample benchmark above still matches live output. 273 cover
 `fieldcalc`: every formula against hand-worked numbers (the arithmetic is in
-the test comments), every limit at its boundary, invalid input (zero,
+the test comments), the MAD table pinned row by row to the official OSHA
+Table R-6 values, every limit at its boundary, invalid input (zero,
 negative, NaN, infinity, wrong types) and each CLI subcommand in text and
 `--json` form. CI runs the suite on Python 3.10-3.13 with the pinned
 `requirements-dev.txt`, then smoke-tests both CLIs.
@@ -606,13 +613,19 @@ and crew steps exist, which restoration strategies are worth comparing, and
 which field formulas belong in `fieldcalc` and how they must behave (show the
 work, cite a source, refuse unsafe inputs, carry the safety notice).
 
-I use AI coding assistants, mainly T3 Code with Claude, as a pair-programming
-partner to draft code, tests and documentation from those requirements. I
-review every module before it goes in, check the field math against the
-formulas from my training and reference material, and run and read the tests
-myself. AI-drafted code is reviewed, not blindly trusted: anything that
-doesn't match what I know from the field or the reference material gets
-changed or cut. Mistakes that remain are mine, which is one more reason the
+Most of the code, tests and documentation were drafted by AI coding
+assistants (mainly T3 Code with Claude) from those requirements. I review
+every module before it goes in, check the field math against the formulas
+from my training and reference material, and run and read the tests myself.
+AI-drafted code is reviewed, not blindly trusted: anything that doesn't match
+what I know from the field or the reference material gets changed or cut.
+
+Review catches things a first draft misses. One example: an independent,
+AI-assisted audit found that two phase-to-phase values in the `mad` table
+(the 36.1-46.0 kV and 46.1-72.5 kV tiers) did not match OSHA Table R-6, and
+that two citations pointed at the wrong tables. They were corrected against
+the official eCFR text, and a test now pins every row of the table to the
+published values. Mistakes that remain are mine, which is one more reason the
 disclaimers above matter.
 
 ## License
