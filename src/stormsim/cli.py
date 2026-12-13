@@ -1,4 +1,4 @@
-"""Command-line interface: ``stormsim run``, ``stormsim compare``, ``stormsim strategies``."""
+"""Command-line interface: ``stormsim run``, ``compare``, ``strategies`` and ``fieldcalc``."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from typing import Sequence
 from . import __version__
 from .dispatch import strategy_descriptions, strategy_names
 from .engine import CrewConfig
+from .fieldcalc import cli as fieldcalc_cli
 from .grid import GRID_PRESETS, GridSummary
 from .scenario import Scenario, compare, run_scenario
 from .storm import SEVERITY_LEVELS, StormConfig, StormType
@@ -98,6 +99,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_scenario_args(cmp_)
 
     sub.add_parser("strategies", help="list the available dispatch strategies")
+    fieldcalc_cli.add_parser(sub)
     return parser
 
 
@@ -156,11 +158,15 @@ def _cmd_strategies(_: argparse.Namespace) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    handlers = {"run": _cmd_run, "compare": _cmd_compare, "strategies": _cmd_strategies}
+    handlers = {
+        "run": _cmd_run, "compare": _cmd_compare, "strategies": _cmd_strategies,
+        "fieldcalc": fieldcalc_cli.run,
+    }
     try:
         output = handlers[args.command](args)
     except ValueError as exc:
-        parser.exit(2, f"stormsim: error: {exc}\n")
+        prog = "stormsim fieldcalc" if args.command == "fieldcalc" else "stormsim"
+        parser.exit(2, f"{prog}: error: {exc}\n")
     print(output)
     return 0
 
