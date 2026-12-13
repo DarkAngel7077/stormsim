@@ -20,6 +20,10 @@ line-crew field math (sag and tension, voltage drop, fault current,
 transformer sizing, sling tension, minimum approach distance) that shows the
 formula with your numbers plugged in. See [fieldcalc](#fieldcalc-line-crew-field-math).
 
+Since v0.3 there is also **`stormsim web`**, a simple browser page for people
+who would rather not use a terminal: pick a storm, set the crews, click one
+button, and read the answer in plain English. See [The web page](#the-web-page-stormsim-web).
+
 > **All grid and storm data is SYNTHETIC / SIMULATED.** No real utility
 > network, outage record or storm is used. Results show how dispatch
 > strategies compare *inside this model*; they are not a claim about how
@@ -64,7 +68,12 @@ stormsim compare --seeds 1-5          # every strategy, 5 synthetic storms, aver
 stormsim run                          # one storm, weighted strategy
 stormsim strategies                   # list strategies
 stormsim fieldcalc list               # field-math calculators (educational)
+stormsim web                          # simple browser page at http://127.0.0.1:8789
 ```
+
+`stormsim web` needs no extra installs: it uses only Python's built-in web
+server and works fully offline. Everything it shows is simulated or for
+training only.
 
 To run the tests, install the pinned dev dependencies:
 
@@ -93,7 +102,7 @@ results, on any machine.
 
 ## Example output
 
-All output below is real, produced by the commands shown (StormSim 0.2.0), on
+All output below is real, produced by the commands shown (StormSim 0.3.0), on
 synthetic grids and simulated storms.
 
 ### Head-to-head comparison
@@ -102,7 +111,7 @@ synthetic grids and simulated storms.
 (also saved in [docs/sample-benchmark.txt](docs/sample-benchmark.txt)):
 
 ```text
-StormSim 0.2.0  |  compare  |  severe wind storm  |  seeds 1-5
+StormSim 0.3.0  |  compare  |  severe wind storm  |  seeds 1-5
 Crews: 4 line, 2 tree, 2 assessment  |  grid: 2 substations x 3 feeders
 
 Faults per seed: 39, 31, 22, 12, 28  |  customers out: 4,624 of 8,100 across all seeds (57.1%)
@@ -139,7 +148,7 @@ On a larger system the gaps widen
 (`stormsim compare --size large --seeds 1-5 --severity severe`):
 
 ```text
-StormSim 0.2.0  |  compare  |  severe wind storm  |  seeds 1-5
+StormSim 0.3.0  |  compare  |  severe wind storm  |  seeds 1-5
 Crews: 4 line, 2 tree, 2 assessment  |  grid: 4 substations x 4 feeders
 
 Faults per seed: 74, 81, 63, 55, 63  |  customers out: 11,804 of 27,570 across all seeds (42.8%)
@@ -162,7 +171,7 @@ not whether they lose power. Wins = seeds where the strategy had the fewest cust
 `stormsim run --seed 2`:
 
 ```text
-StormSim 0.2.0  |  strategy: weighted  |  seed 2
+StormSim 0.3.0  |  strategy: weighted  |  seed 2
 
 Grid    2 substations, 6 feeders, 63 laterals, 253 transformers, 1,695 customers, 5 critical facilities
 Storm   severe wind storm: 31 faults (1 backbone, 4 blown fuse, 15 downed span, 3 broken pole, 8 tree on line)
@@ -227,7 +236,7 @@ the inputs, secondary values and warnings, and every subcommand takes
 Python API is the same: `from stormsim.fieldcalc import sag_from_tension`.
 Design rules are in [DESIGN.md](DESIGN.md#7-fieldcalc-line-crew-field-math).
 
-The output below is real, captured from StormSim 0.2.0.
+The output below is real, captured from StormSim 0.3.0.
 
 `stormsim fieldcalc sag --span 300 --weight 0.5 --tension 1000`:
 
@@ -326,7 +335,7 @@ Reference: Sling angle (load angle) factor 1/sin(theta), theta measured from
 ```json
 {
   "disclaimer": "SAFETY NOTICE: stormsim.fieldcalc is an EDUCATIONAL / REFERENCE tool only. Its results are textbook approximations. They must NOT replace stamped engineering calculations, your utility's construction and work-practice standards, manufacturer ratings, or the current OSHA (29 CFR 1910.269, 1926 Subpart V) and NESC tables in the field. Never use it to make live-line, clearance, rigging or protection decisions. A qualified person must verify every number against the governing documents.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "result": {
     "name": "Voltage drop (single-phase)",
     "value": 9.5,
@@ -420,6 +429,48 @@ Invalid input, `stormsim fieldcalc sling --load 1000 --angle 25`:
 stormsim fieldcalc: error: sling angle 25 degrees is below the 30-degree minimum from horizontal; re-rig with longer slings or a spreader bar
 exit status: 2
 ```
+
+## The web page (`stormsim web`)
+
+```bash
+stormsim web                    # opens http://127.0.0.1:8789 in your browser
+stormsim web --port 8800        # use a different port
+stormsim web --no-browser       # don't open a browser (e.g. over SSH)
+stormsim web --host 0.0.0.0     # let other computers on your network open it
+```
+
+It prints `StormSim is running at http://127.0.0.1:8789 - press Ctrl+C to
+stop`. Press Ctrl+C in that window to stop it. If the port is busy it says so
+and suggests another one. A browser only opens automatically when there is
+a screen to open it on, so it is safe to run over SSH or on a headless box.
+
+The page is made for people who don't want a terminal or a busy dashboard:
+
+* **Storm Simulator** (opens first): three one-click storms (Light Wind,
+  Major Windstorm, Heavy Ice Storm), Town Size, and big - / + buttons for line
+  crews, tree crews and damage assessors. A Major Windstorm comparison runs
+  as soon as the page opens. Results name the **Best Overall for
+  Customers**, **Fastest for Hospitals & Water** and **Fastest Total
+  Cleanup** plans in plain English, then show a bar chart and a table of all
+  five plans in hours and days.
+* **Line Crew Calculators**: Wire Sag, Voltage Drop, Fault Current,
+  Transformer Size, Sling & Rigging Load and Safe Approach Distance, filled in
+  with example values so "Calculate" works straight away. Each answer shows
+  the formula with the numbers used, any warnings and the source, under a
+  "For training and reference only" banner.
+
+The page talks to a small JSON API (the same engine and calculators as the
+CLI) that you can also call directly:
+
+```bash
+curl http://127.0.0.1:8789/api/health
+curl "http://127.0.0.1:8789/api/compare?preset=heavy-ice&size=small&line_crews=6"
+curl -X POST -H 'Content-Type: application/json' \
+     -d '{"span": 300, "weight": 0.5, "tension": 1000}' http://127.0.0.1:8789/api/fieldcalc/sag
+```
+
+The town and storms are simulated and the calculators are educational, the
+same as everywhere else in StormSim.
 
 ## How it works
 
@@ -532,6 +583,8 @@ src/stormsim/
   scenario.py   reproducible scenarios and multi-seed comparison
   report.py     plain-text tables
   cli.py        `stormsim` command
+  web.py        `stormsim web`: stdlib HTTP server + JSON API for the page
+  static/       index.html, the self-contained browser page (no CDN)
   fieldcalc/    educational field math: sag, voltage drop, fault current,
                 transformer sizing, sling tension, MAD lookup (+ its CLI)
 ```
@@ -549,7 +602,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-387 deterministic tests. 114 cover the simulator: grid topology and
+469 deterministic tests. 114 cover the simulator: grid topology and
 upstream/downstream dependency, seeded reproducibility, the storm model,
 every dispatch strategy (including hand-worked cases where strategies must
 disagree), SAIDI/SAIFI/CAIDI checked against hand calculations (including a partial
@@ -560,12 +613,16 @@ check that the sample benchmark above still matches live output. 273 cover
 the test comments), the MAD table pinned row by row to the official OSHA
 Table R-6 values, every limit at its boundary, invalid input (zero,
 negative, NaN, infinity, wrong types) and each CLI subcommand in text and
-`--json` form. CI runs the suite on Python 3.10-3.13 with the pinned
+`--json` form. 82 cover `stormsim web`: a real server on a spare port
+checks the page, every API endpoint, that comparison results match the
+engine exactly, and that bad input (NaN, infinity, negative, too large,
+not a number, broken JSON, oversized requests, unknown paths) gets a
+plain-English error instead of a crash. CI runs the suite on Python 3.10-3.13 with the pinned
 `requirements-dev.txt`, then smoke-tests both CLIs.
 
 ## Limitations
 
-StormSim v0.2 is deliberately simple. Known gaps, roughly in order of how much
+StormSim v0.3 is deliberately simple. Known gaps, roughly in order of how much
 they matter:
 
 * **No switching or sectionalizing.** Real crews isolate damage and back-feed
@@ -593,6 +650,7 @@ Done:
 * ~~Line-crew field math toolkit (`stormsim fieldcalc`): sag/tension, voltage
   drop, fault current, transformer sizing, sling tension, educational MAD
   lookup~~ (v0.2.0)
+* ~~Simple browser interface for non-technical users (`stormsim web`)~~ (v0.3.0)
 
 Next:
 

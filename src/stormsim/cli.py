@@ -1,4 +1,4 @@
-"""Command-line interface: ``stormsim run``, ``compare``, ``strategies`` and ``fieldcalc``."""
+"""Command-line interface: ``stormsim run``, ``compare``, ``strategies``, ``fieldcalc`` and ``web``."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from .grid import GRID_PRESETS, GridSummary
 from .scenario import Scenario, compare, run_scenario
 from .storm import SEVERITY_LEVELS, StormConfig, StormType
 from .report import format_compare, format_run
+from . import web as web_mod
 
 
 def parse_seeds(spec: str) -> list[int]:
@@ -57,6 +58,16 @@ def _positive_float(text: str) -> float:
     value = float(text)
     if not (math.isfinite(value) and value > 0):
         raise argparse.ArgumentTypeError("must be a finite number > 0")
+    return value
+
+
+def _port(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError("must be a whole number from 0 to 65535") from None
+    if not 0 <= value <= 65535:
+        raise argparse.ArgumentTypeError("must be a whole number from 0 to 65535")
     return value
 
 
@@ -101,6 +112,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("strategies", help="list the available dispatch strategies")
     fieldcalc_cli.add_parser(sub)
+
+    web = sub.add_parser("web", help="open the simple browser interface (simulated data, training only)",
+                         description="Start a small local website for comparing crew plans and running "
+                                     "the field calculators. Needs no extra installs.")
+    web.add_argument("--host", default=web_mod.DEFAULT_HOST,
+                     help=f"address to listen on (default: {web_mod.DEFAULT_HOST}, this computer only)")
+    web.add_argument("--port", type=_port, default=web_mod.DEFAULT_PORT,
+                     help=f"port to listen on (default: {web_mod.DEFAULT_PORT})")
+    web.add_argument("--no-browser", action="store_true", help="don't open a web browser automatically")
     return parser
 
 
@@ -159,6 +179,8 @@ def _cmd_strategies(_: argparse.Namespace) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "web":
+        return web_mod.serve(args.host, args.port, open_browser=not args.no_browser)
     handlers = {
         "run": _cmd_run, "compare": _cmd_compare, "strategies": _cmd_strategies,
         "fieldcalc": fieldcalc_cli.run,

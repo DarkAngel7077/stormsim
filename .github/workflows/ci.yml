@@ -27,6 +27,8 @@ jobs:
         run: python -m pytest
       - name: Smoke-test the simulator CLI
         run: stormsim compare --seeds 1-2 --size small
+      - name: Smoke-test the web CLI
+        run: stormsim web --help
       - name: Smoke-test the fieldcalc CLI
         run: |
           stormsim fieldcalc list

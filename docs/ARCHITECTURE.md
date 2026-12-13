@@ -29,7 +29,8 @@ GridConfig --+--> generate_grid() --> Grid --+--> generate_damage() --> StormDam
 | `dispatch.py` | `Strategy` interface, registry, five built-in strategies | `grid` (types from `engine`/`storm` only for hints) |
 | `scenario.py` | `Scenario` (everything needed to reproduce a run), `run_scenario`, `compare` | all of the above |
 | `report.py` | plain-text tables for the CLI | `scenario`, `engine`, `grid`, `storm` |
-| `cli.py` | `argparse` front end: `run`, `compare`, `strategies`, `fieldcalc` | `scenario`, `report`, `fieldcalc.cli` |
+| `cli.py` | `argparse` front end: `run`, `compare`, `strategies`, `fieldcalc`, `web` | `scenario`, `report`, `fieldcalc.cli` |
+| `web.py` | `stormsim web`: stdlib `ThreadingHTTPServer`, JSON API and the page in `static/index.html` | `scenario`, `fieldcalc` |
 | `fieldcalc/` | educational line-crew field math (sag, voltage drop, fault current, transformer sizing, sling tension, MAD lookup); each returns a `CalcResult` | stdlib only; independent of the simulator |
 
 `metrics.py` knows nothing about grids or crews: it turns a list of

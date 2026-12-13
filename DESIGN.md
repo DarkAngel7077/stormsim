@@ -1,7 +1,7 @@
 # StormSim design
 
 This document explains, in plain English, how StormSim works and why it is
-built the way it is. It describes the code as it is in v0.2.0. For usage see
+built the way it is. It describes the code as it is in v0.3.0. For usage see
 the [README](README.md); for module layout and how to extend the code see
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -23,6 +23,7 @@ Contents
 6. [Reliability metrics](#6-reliability-metrics)
 7. [fieldcalc: line-crew field math](#7-fieldcalc-line-crew-field-math)
 8. [Cross-cutting design rules](#8-cross-cutting-design-rules)
+9. [The web page (`stormsim web`)](#9-the-web-page-stormsim-web)
 
 ---
 
@@ -342,3 +343,63 @@ a line crew or apprentice works with. It is independent of the simulator.
   (no switching, perfect information, greedy dispatch, straight-line travel,
   one fault per span) is listed in the README *Limitations* so results are
   read as comparisons *inside the model*, not forecasts.
+
+## 9. The web page (`stormsim web`)
+
+`stormsim web` serves one page and a small JSON API from
+`src/stormsim/web.py`, for people who are not comfortable with a terminal.
+
+**Server.** `http.server.ThreadingHTTPServer` from the standard library, so
+there is nothing extra to install. It listens on `127.0.0.1:8789` by default
+(this computer only). The page is `src/stormsim/static/index.html`, shipped
+as package data; its CSS and JavaScript are inline and it loads nothing
+from the internet, so it works offline. At start-up the calculator
+definitions, presets and limits are injected into the page as JSON, so the
+form fields and the server's validation come from one table (`TOOLS`).
+
+**Endpoints.**
+
+| Endpoint | Does |
+|---|---|
+| `GET /` | the page |
+| `GET /api/health` | `{"status": "ok", "version": ...}` |
+| `GET` or `POST /api/compare` | `preset`, `size`, `line_crews`, `tree_crews`, `assessment_crews`, `seeds` -> the five plans plus best overall (lowest SAIDI), fastest for critical sites, fastest total cleanup |
+| `GET` or `POST /api/fieldcalc/<tool>` | `sag`, `voltage-drop`, `fault-current`, `transformer`, `sling`, `mad` -> answer, units, formula with numbers, warnings, reference, disclaimer |
+
+**No new math.** `/api/compare` calls `scenario.compare` and
+`/api/fieldcalc/*` calls the `stormsim.fieldcalc` functions; the web layer
+only checks input, picks the three highlights and turns hours into words.
+"Fastest for Hospitals & Water" ranks plans by the time until every
+critical site that lost power is back (`critical_max_hours`), which is the
+number shown in the table.
+
+**Keeping requests quick and safe.** Crews are capped (line 1-20, tree
+0-15, assessors 0-10) and so are practice storms (1-5, at most 3 for a
+large town). At most two comparisons run at once, and repeated identical
+requests are cached. Request bodies over 16 KB are refused. Bad input
+(missing, not a number, NaN, infinity, negative, out of range, unknown
+calculator, broken JSON) gets HTTP 400 with `{"error": "<plain English>"}`;
+anything unexpected gets a generic 500 message, never a traceback. Nothing
+is served from disk by path, responses carry `nosniff`, a strict
+Content-Security-Policy (the inline script is allowed by its hash) and
+`frame-ancestors 'none'`, and the page writes all data with `textContent`,
+never as HTML.
+
+**Designed for non-technical users.**
+
+* One plain sentence at the top, two big tabs, and the most likely action
+  (a Major Windstorm comparison) runs on page load, so there is an answer
+  before anyone has to make a choice.
+* Everyday words instead of jargon: plan names like "Main Lines First
+  (Backbone)", column headings like "Average Wait per Customer (SAIDI)" with
+  a short note under each heading (visible on phones, not hover-only), and
+  times in hours or days.
+* High-contrast light theme, 18-19 px text, buttons at least 48 px tall,
+  visible focus outlines, real labels, ARIA roles for tabs and radio groups,
+  keyboard arrow-key support, and a layout that works on a phone.
+* Calculators come filled in with realistic examples, units sit next to
+  every box, and errors appear in plain words next to the box, not as pop-ups.
+* If the server can't be reached the page says so and offers a "Try again"
+  button.
+* Every result is labelled simulated or for training only, matching the
+  rest of StormSim.

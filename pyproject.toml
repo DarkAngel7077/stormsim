@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stormsim"
-version = "0.2.0"
+version = "0.3.0"
 description = "Storm restoration simulator and crew-dispatch planner for radial power distribution grids"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -31,6 +31,9 @@ stormsim = "stormsim.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+stormsim = ["static/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
