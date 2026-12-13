@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#1A2129">
+<title>StormSim - Utility Storm Dispatch &amp; Field Math</title>
+<style>
+:root {
+  --steel-900: #11181F;
+  --steel-800: #1A2129;
+  --steel-700: #2A343E;
+  --steel-600: #3B4754;
+  --steel-500: #5B6773;
+  --steel-300: #8996A3;
+  --border: #CBD2D9;
+  --concrete: #F4F5F6;
+  --card: #FFFFFF;
+  --text: #1A2129;
+  --muted: #3E4A56;
+  --amber: #D97706;
+  --amber-hi: #F59E0B;
+  --amber-glow: #FBBF24;
+  --amber-soft: #FEF3C7;
+  --amber-line: #B45309;
+  --orange: #C2410C;
+  --orange-hi: #EA580C;
+  --orange-dark: #7C2D12;
+  --red: #B91C1C;
+  --red-soft: #FDECEC;
+  --hazard: repeating-linear-gradient(-45deg, #F59E0B 0 16px, #11181F 16px 32px);
+  --font-heavy: "Arial Black", "Arial Bold", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background-color: var(--steel-800); }
+body {
+  margin: 0; color: var(--text); background-color: transparent;
+  font-family: var(--font-body); font-size: 19px; line-height: 1.55;
+  min-height: 100vh;
+}
+/* Work-canvas backdrop: a fixed layer (works on iOS, unlike background-attachment: fixed),
+   darkened so the photo reads as texture. Every piece of text sits on a solid card on top. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-color: var(--steel-800);
+  background-image: linear-gradient(rgba(26, 33, 41, 0.88), rgba(17, 24, 31, 0.92)), url("./static/bg-powerlines.jpg");
+  background-size: cover; background-position: 40% 35%; background-repeat: no-repeat;
+}
+h1, h2, h3 { line-height: 1.2; margin: 0 0 12px; }
+p { margin: 0 0 12px; }
+a { color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 4px solid var(--steel-900); outline-offset: 2px; box-shadow: 0 0 0 8px var(--amber-hi); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+.hazard { height: 14px; background-color: var(--amber-hi); background-image: var(--hazard); }
+.heavy { font-family: var(--font-heavy); font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* ---------------- Hero ---------------- */
+.hero {
+  position: relative; color: #fff; background-color: var(--steel-700);
+  background-image:
+    linear-gradient(90deg, rgba(17, 24, 31, 0.95) 0%, rgba(17, 24, 31, 0.88) 42%, rgba(17, 24, 31, 0.72) 100%),
+    url("./static/hero-linecrew.jpg");
+  background-size: cover; background-position: 60% 42%; background-repeat: no-repeat;
+  border-bottom: 4px solid var(--steel-900);
+}
+.hero .wrap { padding-top: 40px; padding-bottom: 44px; min-height: 320px; display: flex; flex-direction: column; justify-content: center; }
+.hero-badge {
+  align-self: flex-start; display: inline-block; margin-bottom: 18px; padding: 6px 14px;
+  font-family: var(--font-heavy); font-weight: 900; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--steel-900); background: var(--amber-hi); border: 2px solid var(--steel-900); border-radius: 3px;
+}
+.hero-tags { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 10px; margin-bottom: 18px; }
+.hero-tags .hero-badge { margin-bottom: 0; }
+.mode-badge {
+  display: inline-block; padding: 6px 12px; font-size: 0.8rem; font-weight: 700; line-height: 1.3;
+  color: #E5E9ED; background: rgba(17, 24, 31, 0.72); border: 2px solid var(--steel-500); border-radius: 3px;
+}
+.mode-badge[hidden] { display: none; }
+.mode-badge .dot { display: inline-block; width: 0.6em; height: 0.6em; margin-right: 0.45em; border-radius: 50%;
+  background: var(--amber-glow); vertical-align: 0.05em; }
+.mode-badge.server .dot { background: #4ADE80; }
+.hero h1 { margin: 0 0 14px; font-family: var(--font-heavy); font-weight: 900; text-transform: uppercase;
+  letter-spacing: 0.02em; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+.hero h1 .h1-brand { display: block; font-size: 3.4rem; line-height: 1; color: var(--amber-glow); letter-spacing: 0.04em; }
+.hero h1 .h1-sep { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.hero h1 .h1-sub { display: block; margin-top: 10px; font-size: 1.55rem; line-height: 1.2; color: #fff; }
+.hero .lead { max-width: 36em; margin: 0; font-size: 1.2rem; font-weight: 600; color: #F1F3F5;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
+
+/* ---------------- Tabs ---------------- */
+.tabbar { background: var(--steel-800); border-bottom: 4px solid var(--steel-900); }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-top: 16px; padding-bottom: 16px; }
+.tab {
+  min-height: 76px; padding: 10px 16px; cursor: pointer; text-align: left;
+  font-family: var(--font-heavy); font-weight: 900; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 0.03em;
+  color: #fff; background: var(--steel-700); border: 2px solid var(--steel-500); border-radius: 4px;
+  box-shadow: 0 4px 0 var(--steel-900);
+}
+.tab small { display: block; margin-top: 2px; font-family: var(--font-body); font-size: 0.85rem; font-weight: 600;
+  text-transform: none; letter-spacing: 0; color: #D5DCE3; }
+.tab[aria-selected="true"] { color: var(--steel-900); background: var(--amber-hi); border-color: var(--steel-900);
+  box-shadow: 0 4px 0 var(--amber-line); }
+.tab[aria-selected="true"] small { color: var(--steel-900); }
+.tab:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--steel-900); }
+@media (hover: hover) { .tab:hover:not([aria-selected="true"]) { background: var(--steel-600); border-color: var(--steel-300); } }
+
+main.wrap { padding-top: 24px; padding-bottom: 32px; }
+
+/* ---------------- Cards ---------------- */
+.card {
+  background: var(--card); border: 2px solid var(--border); border-left: 10px solid var(--amber);
+  border-radius: 4px; padding: 0 20px 20px; margin-bottom: 22px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.card.steel-accent { border-left-color: var(--steel-500); }
+.card-head {
+  margin: 0 -20px 18px; padding: 12px 20px; background: var(--steel-700); color: #fff;
+  border-bottom: 4px solid var(--amber-hi);
+  font-family: var(--font-heavy); font-weight: 900; font-size: 1.1rem; text-transform: uppercase; letter-spacing: 0.05em;
+}
+.card-head .step { display: inline-block; min-width: 2em; margin-right: 10px; padding: 0 8px; text-align: center;
+  color: var(--steel-900); background: var(--amber-hi); border-radius: 2px; }
+.sub-label { margin: 22px 0 10px; font-family: var(--font-heavy); font-weight: 900; font-size: 0.95rem;
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--steel-800); }
+.sub-label:first-of-type { margin-top: 0; }
+.hint { color: var(--muted); font-size: 0.95rem; }
+
+/* ---------------- Chunky choice buttons ---------------- */
+.choices { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.choice {
+  position: relative; min-height: 64px; padding: 12px 14px; cursor: pointer; text-align: center;
+  font-weight: 800; font-size: 1.12rem; color: var(--text);
+  background: var(--concrete); border: 2px solid var(--steel-500); border-radius: 4px;
+  box-shadow: 0 4px 0 var(--steel-300);
+}
+.choice small { display: block; margin-top: 3px; font-weight: 500; font-size: 0.88rem; color: var(--muted); }
+@media (hover: hover) { .choice:hover { background: #E7EAED; } }
+.choice:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--steel-300); }
+.choice[aria-pressed="true"], .choice[aria-checked="true"] {
+  background: var(--amber-soft); border-color: var(--amber-line); box-shadow: inset 0 0 0 2px var(--amber), 0 4px 0 var(--amber-line);
+}
+.choice[aria-pressed="true"]::before, .choice[aria-checked="true"]::before {
+  content: "\2713"; position: absolute; top: -10px; left: -10px; width: 28px; height: 28px; line-height: 26px;
+  font-size: 1rem; font-weight: 900; color: var(--steel-900); background: var(--amber-hi);
+  border: 2px solid var(--steel-900); border-radius: 3px;
+}
+.choice[aria-pressed="true"] small, .choice[aria-checked="true"] small { color: var(--text); }
+
+/* ---------------- Steppers ---------------- */
+.controls { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.control label, .field label { display: block; margin-bottom: 8px; font-weight: 800; font-size: 1.05rem; }
+.stepper { display: flex; align-items: stretch; gap: 8px; }
+.stepper button {
+  width: 60px; min-height: 60px; cursor: pointer; font-size: 2rem; font-weight: 900; line-height: 1;
+  color: #fff; background: var(--steel-700); border: 2px solid var(--steel-900); border-radius: 4px;
+  box-shadow: 0 4px 0 var(--steel-900);
+}
+@media (hover: hover) { .stepper button:hover:not(:disabled) { background: var(--steel-600); } }
+.stepper button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--steel-900); }
+.stepper button:disabled { cursor: not-allowed; color: #C5CCD3; background: #8996A3; border-color: #6B7783; box-shadow: none; }
+.stepper input {
+  width: 96px; min-height: 60px; text-align: center; font-family: var(--font-heavy); font-weight: 900; font-size: 1.6rem;
+  background: #fff; border: 2px solid var(--steel-500); border-radius: 4px; -moz-appearance: textfield; appearance: textfield;
+}
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.control .hint { margin-top: 6px; }
+
+/* ---------------- Primary / secondary buttons ---------------- */
+.primary {
+  display: block; width: 100%; min-height: 76px; margin: 0 0 26px; padding: 14px 20px; cursor: pointer;
+  font-family: var(--font-heavy); font-weight: 900; font-size: 1.35rem; text-transform: uppercase; letter-spacing: 0.05em;
+  color: #fff; background: var(--orange); border: 3px solid var(--orange-dark); border-top-color: var(--orange-hi);
+  border-radius: 4px; box-shadow: 0 6px 0 var(--orange-dark), 0 8px 18px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+@media (hover: hover) { .primary:hover:not(:disabled) { background: #9A3412; } }
+.primary:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 1px 0 var(--orange-dark); }
+.primary:disabled { cursor: progress; background: #9A3412; opacity: 0.85; }
+.secondary {
+  min-height: 52px; padding: 10px 22px; cursor: pointer; font-weight: 800; color: #fff;
+  background: var(--steel-700); border: 2px solid var(--steel-900); border-radius: 4px; box-shadow: 0 3px 0 var(--steel-900);
+}
+.secondary:active { transform: translateY(2px); box-shadow: none; }
+
+/* ---------------- Status boxes ---------------- */
+.loading, .error-box { padding: 20px; border-radius: 4px; margin-bottom: 22px; font-size: 1.1rem; }
+.loading { display: flex; align-items: center; gap: 14px; background: var(--card); border: 2px solid var(--border);
+  border-left: 10px solid var(--steel-500); font-weight: 700; }
+.spinner { flex: none; width: 34px; height: 34px; border: 5px solid var(--border); border-top-color: var(--amber);
+  border-radius: 50%; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } .tab, .choice, .primary, .stepper button { transition: none; } }
+.error-box { background: var(--red-soft); border: 2px solid var(--red); border-left: 10px solid var(--red); }
+
+/* ---------------- Results ---------------- */
+.results-head h2 { margin: 0; }
+.summary { font-size: 1.05rem; margin: 0; }
+.highlights { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-bottom: 22px; }
+.highlight { background: var(--card); border: 2px solid var(--border); border-radius: 4px; overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.highlight .label { padding: 10px 16px; color: var(--steel-900); background: var(--amber-hi); border-bottom: 3px solid var(--steel-900);
+  font-family: var(--font-heavy); font-weight: 900; font-size: 0.88rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.highlight .plan { padding: 14px 16px 4px; font-family: var(--font-heavy); font-weight: 900; font-size: 1.3rem; line-height: 1.2; }
+.highlight p { padding: 0 16px 16px; margin: 0; }
+
+.chart { list-style: none; margin: 0; padding: 0; }
+.chart li { display: grid; grid-template-columns: minmax(150px, 34%) 1fr; gap: 6px 14px; align-items: center;
+  padding: 10px 0; border-bottom: 2px solid var(--concrete); }
+.chart li:last-child { border-bottom: 0; }
+.chart .name { font-weight: 800; }
+.chart .track { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.chart .bar { flex: none; height: 34px; min-width: 6px; background: var(--steel-500); border: 2px solid var(--steel-800); }
+.chart .best .bar { background-color: var(--amber-hi); background-image: repeating-linear-gradient(-45deg, rgba(17, 24, 31, 0.18) 0 8px, transparent 8px 16px); }
+.chart .best .name::after { content: "\2605 BEST"; display: inline-block; margin-left: 8px; padding: 1px 8px; font-size: 0.78rem;
+  font-family: var(--font-heavy); font-weight: 900; color: var(--steel-900); background: var(--amber-hi); border: 2px solid var(--steel-900); border-radius: 2px; }
+.chart .val { white-space: nowrap; font-weight: 800; font-size: 1rem; }
+
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 2px solid var(--steel-700); }
+table { border-collapse: collapse; width: 100%; min-width: 680px; font-size: 1rem; }
+th, td { text-align: left; padding: 12px; vertical-align: top; }
+th { color: #fff; background: var(--steel-700); font-weight: 800; font-size: 0.98rem; border-bottom: 4px solid var(--amber-hi); }
+th .note { display: block; margin-top: 4px; font-weight: 500; font-size: 0.84rem; color: #D5DCE3; }
+td { border-bottom: 1px solid var(--border); }
+tbody tr:nth-child(even) td { background: var(--concrete); }
+td.plan-cell { font-weight: 800; }
+tr.best-row td { background: var(--amber-soft) !important; }
+tr.best-row td:first-child { box-shadow: inset 6px 0 0 var(--amber); }
+.badge { display: inline-block; margin-left: 8px; padding: 1px 8px; vertical-align: middle; font-size: 0.78rem;
+  font-family: var(--font-heavy); font-weight: 900; text-transform: uppercase; color: var(--steel-900);
+  background: var(--amber-hi); border: 2px solid var(--steel-900); border-radius: 2px; }
+.table-hint { margin: 10px 0 0; }
+.sim-note { margin: 0 0 22px; padding: 14px 18px; font-size: 1rem; background: var(--concrete); border: 2px solid var(--border);
+  border-left: 10px solid var(--steel-500); border-radius: 4px; }
+
+/* ---------------- Field Math ---------------- */
+.calc-banner {
+  position: relative; margin-bottom: 0; color: #fff; background-color: var(--steel-700);
+  background-image: linear-gradient(90deg, rgba(17, 24, 31, 0.94) 0%, rgba(17, 24, 31, 0.84) 50%, rgba(17, 24, 31, 0.72) 100%),
+    url("./static/calc-lineman.jpg");
+  background-size: cover; background-position: 55% 32%; background-repeat: no-repeat;
+  border: 2px solid var(--steel-900); border-bottom: 0; border-radius: 4px 4px 0 0;
+}
+.calc-banner .inner { padding: 30px 22px 28px; min-height: 180px; display: flex; flex-direction: column; justify-content: center; }
+.calc-banner h2 { margin: 0 0 8px; font-family: var(--font-heavy); font-weight: 900; font-size: 2rem; text-transform: uppercase;
+  letter-spacing: 0.03em; color: var(--amber-glow); text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+.calc-banner p { margin: 0; max-width: 32em; font-weight: 600; font-size: 1.1rem; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
+.safety {
+  display: flex; gap: 14px; align-items: center; margin-bottom: 22px; padding: 16px 20px;
+  font-family: var(--font-heavy); font-weight: 900; font-size: 1.12rem; line-height: 1.35; text-transform: uppercase; letter-spacing: 0.02em;
+  color: var(--steel-900); background: var(--amber-hi); border: 3px solid var(--steel-900); border-radius: 3px;
+}
+.safety-wrap { padding: 10px; margin-bottom: 22px; background-color: var(--amber-hi); background-image: var(--hazard);
+  border: 2px solid var(--steel-900); border-top: 0; border-radius: 0 0 4px 4px; }
+.safety-wrap .safety { margin: 0; box-shadow: none; }
+.safety .icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px;
+  font-size: 1.7rem; line-height: 1; color: var(--amber-hi); background: var(--steel-900); border-radius: 3px; }
+.calc-form { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin: 16px 0 4px; }
+.field .unit-input { display: flex; align-items: stretch; background: #fff; border: 2px solid var(--steel-500); border-radius: 4px; overflow: hidden; }
+.field .unit-input:focus-within { outline: 4px solid var(--steel-900); outline-offset: 2px; box-shadow: 0 0 0 8px var(--amber-hi); }
+.field input { flex: 1; min-width: 0; min-height: 58px; padding: 8px 12px; font-size: 1.35rem; font-weight: 700; border: 0; background: transparent; }
+.field input:focus-visible { outline: none; box-shadow: none; }
+.field .unit { display: flex; align-items: center; padding: 0 12px; white-space: nowrap; font-size: 0.92rem; font-weight: 800;
+  color: #fff; background: var(--steel-700); }
+.field .help { margin-top: 5px; font-size: 0.9rem; color: var(--muted); }
+.field.wide { grid-column: 1 / -1; }
+.field .seg { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.field-error { margin-top: 6px; font-weight: 800; font-size: 0.95rem; color: var(--red); }
+.field.invalid .unit-input { border-color: var(--red); border-width: 3px; }
+.field .primary { margin-bottom: 8px; }
+#tool-picker .choice { min-height: 72px; font-family: var(--font-heavy); font-weight: 900; font-size: 1.02rem;
+  text-transform: uppercase; letter-spacing: 0.03em; }
+#calc-body > h2 { margin-bottom: 6px; font-family: var(--font-heavy); font-weight: 900; font-size: 1.5rem; text-transform: uppercase; }
+
+.answer { margin: 8px 0 20px; padding: 18px 22px 22px; color: #fff; background: var(--steel-800);
+  border: 3px solid var(--steel-900); border-left: 12px solid var(--amber-hi); border-radius: 4px;
+  box-shadow: inset 0 0 0 2px var(--steel-600); }
+.answer .tag-line { font-family: var(--font-heavy); font-weight: 900; font-size: 0.85rem; text-transform: uppercase;
+  letter-spacing: 0.1em; color: var(--amber-hi); }
+.answer .q { margin: 2px 0 6px; font-weight: 700; color: #D5DCE3; }
+.answer .big { font-family: var(--font-mono); font-weight: 800; font-size: 2.5rem; line-height: 1.15; color: var(--amber-glow);
+  word-break: break-word; }
+.out-head { margin: 18px 0 8px; font-family: var(--font-heavy); font-weight: 900; font-size: 0.98rem; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--steel-800); }
+.formula { margin: 0 0 16px; padding: 14px 16px; white-space: pre-wrap; word-break: break-word; font-family: var(--font-mono);
+  font-size: 0.98rem; background: var(--concrete); border: 2px solid var(--border); border-left: 8px solid var(--steel-500); border-radius: 4px; }
+.warnings { margin: 0 0 16px; padding: 12px 16px 12px 40px; font-weight: 600; background: var(--amber-soft);
+  border: 2px solid var(--amber-line); border-left: 10px solid var(--amber); border-radius: 4px; }
+.warnings li { margin-bottom: 6px; }
+dl.extra { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0 0 16px; }
+dl.extra dt { color: var(--muted); }
+dl.extra dd { margin: 0; font-weight: 800; }
+.ref { font-size: 0.95rem; color: var(--muted); }
+.disclaimer { margin-top: 12px; padding-top: 12px; font-size: 0.88rem; color: var(--muted); border-top: 2px solid var(--border); }
+
+/* ---------------- Footer ---------------- */
+.site-footer { color: #D5DCE3; background: var(--steel-900); font-size: 0.95rem; }
+.site-footer .wrap { padding-top: 18px; padding-bottom: 24px; }
+.site-footer p { margin: 0 0 6px; }
+.site-footer a { color: var(--amber-glow); font-weight: 700; }
+
+@media (max-width: 640px) {
+  body { font-size: 18px; }
+  .hero { background-position: 64% 40%; background-image:
+    linear-gradient(rgba(17, 24, 31, 0.86), rgba(17, 24, 31, 0.8)), url("./static/hero-linecrew.jpg"); }
+  .hero .wrap { min-height: 0; padding-top: 28px; padding-bottom: 30px; }
+  .hero h1 .h1-brand { font-size: 2.5rem; }
+  .hero h1 .h1-sub { font-size: 1.2rem; }
+  .hero .lead { font-size: 1.08rem; }
+  .tabs { gap: 10px; }
+  .tab { font-size: 1rem; min-height: 72px; padding: 8px 10px; }
+  .tab small { font-size: 0.8rem; }
+  .card { padding: 0 14px 16px; border-left-width: 8px; }
+  .card-head { margin: 0 -14px 16px; padding: 12px 14px; font-size: 1rem; }
+  .chart li { grid-template-columns: 1fr; }
+  dl.extra { grid-template-columns: 1fr; }
+  dl.extra dd { margin-bottom: 6px; }
+  .answer .big { font-size: 1.9rem; }
+  .calc-banner { background-image: linear-gradient(rgba(17, 24, 31, 0.84), rgba(17, 24, 31, 0.78)), url("./static/calc-lineman.jpg"); }
+  .calc-banner h2 { font-size: 1.55rem; }
+  .safety { font-size: 1rem; padding: 14px; }
+}
+</style>
+</head>
+<body>
+<div class="hazard" aria-hidden="true"></div>
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-tags">
+      <span class="hero-badge">Simulated planning &amp; training tool</span>
+      <span class="mode-badge" id="mode-badge" role="status" hidden></span>
+    </div>
+    <h1><span class="h1-brand">StormSim</span><span class="h1-sep"> - </span><span class="h1-sub">Utility Storm Dispatch &amp; Field Math</span></h1>
+    <p class="lead">Compare crew plans for a simulated storm, or run quick line-crew field math.</p>
+  </div>
+</header>
+<div class="hazard" aria-hidden="true"></div>
+
+<nav class="tabbar" aria-label="Main sections">
+  <div class="wrap tabs" role="tablist" aria-label="Choose a tool">
+    <button class="tab" role="tab" id="tab-sim" aria-controls="panel-sim" aria-selected="true">Storm Dispatch Board<small>Compare 5 crew plans</small></button>
+    <button class="tab" role="tab" id="tab-calc" aria-controls="panel-calc" aria-selected="false" tabindex="-1">Field Math &amp; Safety<small>Sag, drop, fault, rigging, MAD</small></button>
+  </div>
+</nav>
+
+<main class="wrap" id="main">
+  <noscript>
+    <div class="error-box"><p><strong>This page needs JavaScript turned on.</strong> Please turn on JavaScript in your browser settings and reload the page.</p></div>
+  </noscript>
+
+  <!-- Storm Dispatch Board -->
+  <section id="panel-sim" role="tabpanel" aria-labelledby="tab-sim">
+    <div class="card">
+      <h2 class="card-head"><span class="step" aria-hidden="true">1</span>Pick the storm</h2>
+      <div class="choices" id="presets" role="group" aria-label="Storm presets">
+        <button type="button" class="choice" data-preset="light-wind" aria-pressed="false">Light Wind Callout<small>Breezy day, a few lines down</small></button>
+        <button type="button" class="choice" data-preset="major-windstorm" aria-pressed="true">Major Windstorm<small>Broken poles, wire on the ground</small></button>
+        <button type="button" class="choice" data-preset="heavy-ice" aria-pressed="false">Heavy Ice Storm<small>Iced wire, trees down, slow roads</small></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-head"><span class="step" aria-hidden="true">2</span>Set the service area and crews</h2>
+      <div class="sub-label" id="size-label-text">Service Area Size</div>
+      <div class="choices" id="sizes" role="radiogroup" aria-labelledby="size-label-text">
+        <button type="button" class="choice" role="radio" data-size="small" aria-checked="false" tabindex="-1">Small<small>About 1 substation</small></button>
+        <button type="button" class="choice" role="radio" data-size="medium" aria-checked="true">Medium<small>A typical town</small></button>
+        <button type="button" class="choice" role="radio" data-size="large" aria-checked="false" tabindex="-1">Large<small>A small city</small></button>
+      </div>
+
+      <div class="sub-label">Crews on the Board</div>
+      <div class="controls">
+        <div class="control" data-stepper="line_crews" data-label="Line Crews" data-hint="Rebuild and re-energize lines."></div>
+        <div class="control" data-stepper="tree_crews" data-label="Tree Crews" data-hint="Clear trees off the lines."></div>
+        <div class="control" data-stepper="assessment_crews" data-label="Troublemen / Assessors" data-hint="Patrol first and size up the damage."></div>
+      </div>
+    </div>
+
+    <button type="button" class="primary" id="run">Run Crew Plan Comparison</button>
+
+    <div id="sim-results" aria-live="polite"></div>
+  </section>
+
+  <!-- Field Math & Safety -->
+  <section id="panel-calc" role="tabpanel" aria-labelledby="tab-calc" hidden>
+    <div class="calc-banner">
+      <div class="inner">
+        <h2>Field Math &amp; Safety</h2>
+        <p>Quick line-crew numbers. Pick a tool, check the example numbers, then press Calculate.</p>
+      </div>
+    </div>
+    <div class="safety-wrap">
+      <div class="safety" role="note"><span class="icon" aria-hidden="true">&#9888;</span>
+        <span>For training and reference only - never use for live field decisions.</span></div>
+    </div>
+    <div class="card">
+      <h2 class="card-head"><span class="step" aria-hidden="true">1</span>Pick a tool</h2>
+      <div class="choices" id="tool-picker" role="group" aria-label="Field math tools"></div>
+    </div>
+    <div class="card" id="calc-card">
+      <div class="card-head" aria-hidden="true"><span class="step">2</span>Enter the numbers</div>
+      <div id="calc-body"></div>
+    </div>
+  </section>
+</main>
+
+<div class="hazard" aria-hidden="true"></div>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Photos: FEMA, public domain - see <a href="./static/ATTRIBUTION.md">photo credits (ATTRIBUTION.md)</a>. All storm data is simulated.</p>
+    <p>StormSim <span id="app-version">__VERSION__</span> &middot; Runs on this computer only &middot; For planning practice and training.</p>
+  </div>
+</footer>
+
+<script src="./static/engine.js"></script>
+<script>
+(function () {
+  "use strict";
+  // The local StormSim server injects its config here. As a static page (GitHub Pages)
+  // the same config comes from the in-browser engine (static/engine.js) instead.
+  var ENGINE = window.StormSimEngine || null;
+  var CONFIG = /*__CONFIG__*/null;
+  if (!CONFIG && ENGINE) { CONFIG = ENGINE.CONFIG; }
+  if (!CONFIG) { CONFIG = { tools: {}, presets: {}, limits: {}, default_preset: "major-windstorm", disclaimer: "" }; }
+  var versionEl = document.getElementById("app-version");
+  if (versionEl && /^__/.test(versionEl.textContent) && CONFIG.version) { versionEl.textContent = CONFIG.version; }
+
+  // ---------- tiny DOM helper (always textContent, never innerHTML) ----------
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        var v = attrs[k];
+        if (v === null || v === undefined || v === false) { return; }
+        if (k === "className") { node.className = v; }
+        else if (k === "text") { node.textContent = v; }
+        else if (k.slice(0, 2) === "on") { node.addEventListener(k.slice(2), v); }
+        else { node.setAttribute(k, v === true ? "" : String(v)); }
+      });
+    }
+    (children || []).forEach(function (c) {
+      if (c === null || c === undefined) { return; }
+      node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    });
+    return node;
+  }
+  function clear(node) { while (node.firstChild) { node.removeChild(node.firstChild); } }
+  function $(id) { return document.getElementById(id); }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+
+  // ---------- backend detection: local StormSim server, or the in-browser engine ----------
+  // One quick probe of the health endpoint (relative URL, so it works at / and at /stormsim/).
+  // A static host answers 404 / HTML there, so the page quietly switches to the in-browser engine.
+  function detectServer() {
+    var host = location.hostname || "";
+    if (location.protocol === "file:" || /\.github\.io$/i.test(host) || typeof fetch !== "function") {
+      return Promise.resolve(false);
+    }
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
+    var opts = { method: "GET", cache: "no-store", headers: { "Accept": "application/json" } };
+    if (ctrl) { opts.signal = ctrl.signal; }
+    return fetch("api/health", opts).then(function (res) {
+      if (!res.ok) { return false; }
+      return res.json().then(function (d) { return !!d && d.status === "ok"; }, function () { return false; });
+    }, function () { return false; }).then(function (ok) {
+      if (timer) { clearTimeout(timer); }
+      return ok;
+    });
+  }
+  var serverReady = detectServer();
+  serverReady.then(function (ok) {
+    var badge = $("mode-badge");
+    if (!badge) { return; }
+    clear(badge);
+    badge.className = "mode-badge " + (ok ? "server" : "browser");
+    badge.appendChild(el("span", { className: "dot", "aria-hidden": "true" }));
+    badge.appendChild(document.createTextNode(ok ? "Connected to local StormSim server" : "Running in your browser (simulated)"));
+    badge.title = ok ? "Answers come from the StormSim program running on this computer."
+                     : "Answers are worked out on this device by StormSim's JavaScript engine. All storm data is simulated.";
+    badge.hidden = false;
+  });
+
+  function api(path, body) {
+    return serverReady.then(function (ok) { return ok ? apiFetch(path, body) : apiLocal(path, body); });
+  }
+
+  // Same answers as the server API, computed in the browser (engine.js).
+  function apiLocal(path, body) {
+    return new Promise(function (resolve, reject) {
+      // A short pause lets the "working" message paint before the engine runs.
+      setTimeout(function () {
+        try {
+          if (!ENGINE) { throw new Error("engine missing"); }
+          if (path === "api/compare") { resolve(ENGINE.compare(body || {})); return; }
+          if (path.indexOf("api/fieldcalc/") === 0) {
+            resolve(ENGINE.fieldcalc(decodeURIComponent(path.slice("api/fieldcalc/".length)), body || {}));
+            return;
+          }
+          throw new Error("unknown path");
+        } catch (e) {
+          var err = new Error(e && e.friendly ? e.message
+            : (ENGINE ? "Something went wrong working that out. Please try again."
+                      : "The StormSim engine couldn't be loaded. Please reload the page."));
+          err.friendly = true;
+          reject(err);
+        }
+      }, 30);
+    });
+  }
+
+  // ---------- fetch with timeout and friendly errors ----------
+  function apiFetch(url, body) {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 45000) : null;
+    var opts = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) };
+    if (ctrl) { opts.signal = ctrl.signal; }
+    return fetch(url, opts).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null;
+        try { data = JSON.parse(text); } catch (e) { data = null; }
+        if (!res.ok || !data) {
+          var err = new Error((data && data.error) || "The answer from StormSim couldn't be read. Please try again.");
+          err.friendly = true;
+          throw err;
+        }
+        return data;
+      });
+    }, function () {
+      var err = new Error("StormSim didn't answer. Check that it is still running on this computer, then try again.");
+      err.friendly = true;
+      throw err;
+    }).then(function (d) { if (timer) { clearTimeout(timer); } return d; },
+            function (e) { if (timer) { clearTimeout(timer); } throw e; });
+  }
+
+  function loadingBox(message) {
+    return el("div", { className: "loading", role: "status" }, [el("div", { className: "spinner", "aria-hidden": "true" }), el("span", { text: message })]);
+  }
+  function errorBox(message, retry) {
+    return el("div", { className: "error-box", role: "alert" }, [
+      el("p", {}, [el("strong", { text: "Sorry - that didn't work. " }), message]),
+      retry ? el("button", { type: "button", className: "secondary", onclick: retry, text: "Try again" }) : null
+    ]);
+  }
+
+  // ---------- tabs ----------
+  var tabs = [$("tab-sim"), $("tab-calc")];
+  function selectTab(tab, focus) {
+    tabs.forEach(function (t) {
+      var on = t === tab;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.tabIndex = on ? 0 : -1;
+      $(t.getAttribute("aria-controls")).hidden = !on;
+    });
+    if (focus) { tab.focus(); }
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener("click", function () { selectTab(t, false); });
+    t.addEventListener("keydown", function (e) {
+      var k = e.key, next = null;
+      if (k === "ArrowRight" || k === "ArrowDown") { next = tabs[(i + 1) % tabs.length]; }
+      else if (k === "ArrowLeft" || k === "ArrowUp") { next = tabs[(i - 1 + tabs.length) % tabs.length]; }
+      else if (k === "Home") { next = tabs[0]; }
+      else if (k === "End") { next = tabs[tabs.length - 1]; }
+      if (next) { e.preventDefault(); selectTab(next, true); }
+    });
+  });
+
+  // ---------- storm dispatch board controls ----------
+  var state = { preset: CONFIG.default_preset || "major-windstorm", size: "medium" };
+  var presetButtons = Array.prototype.slice.call(document.querySelectorAll("#presets .choice"));
+  presetButtons.forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.preset = b.getAttribute("data-preset");
+      presetButtons.forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+    });
+  });
+
+  var sizeButtons = Array.prototype.slice.call(document.querySelectorAll("#sizes .choice"));
+  function selectSize(b, focus) {
+    state.size = b.getAttribute("data-size");
+    sizeButtons.forEach(function (o) {
+      var on = o === b;
+      o.setAttribute("aria-checked", on ? "true" : "false");
+      o.tabIndex = on ? 0 : -1;
+    });
+    if (focus) { b.focus(); }
+  }
+  sizeButtons.forEach(function (b, i) {
+    b.addEventListener("click", function () { selectSize(b, false); });
+    b.addEventListener("keydown", function (e) {
+      var n = sizeButtons.length, j = null;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") { j = (i + 1) % n; }
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { j = (i - 1 + n) % n; }
+      if (j !== null) { e.preventDefault(); selectSize(sizeButtons[j], true); }
+    });
+  });
+
+  var steppers = {};
+  Array.prototype.slice.call(document.querySelectorAll("[data-stepper]")).forEach(function (box) {
+    var name = box.getAttribute("data-stepper");
+    var lim = CONFIG.limits[name] || { min: 0, max: 20, default: 2 };
+    var label = box.getAttribute("data-label");
+    var id = "st-" + name, hintId = id + "-hint";
+    var input = el("input", { id: id, type: "number", inputmode: "numeric", min: lim.min, max: lim.max, step: 1,
+                              value: lim.default, "aria-describedby": hintId });
+    var minus = el("button", { type: "button", "aria-label": "Fewer: " + label, text: "−" });
+    var plus = el("button", { type: "button", "aria-label": "More: " + label, text: "+" });
+    function value() {
+      var v = parseInt(input.value, 10);
+      if (isNaN(v)) { v = lim.default; }
+      return Math.max(lim.min, Math.min(lim.max, v));
+    }
+    function set(v) {
+      v = Math.max(lim.min, Math.min(lim.max, v));
+      input.value = v;
+      minus.disabled = v <= lim.min;
+      plus.disabled = v >= lim.max;
+    }
+    minus.addEventListener("click", function () { set(value() - 1); });
+    plus.addEventListener("click", function () { set(value() + 1); });
+    input.addEventListener("change", function () { set(value()); });
+    box.appendChild(el("label", { "for": id, text: label }));
+    box.appendChild(el("div", { className: "stepper" }, [minus, input, plus]));
+    box.appendChild(el("div", { className: "hint", id: hintId, text: box.getAttribute("data-hint") + " (" + lim.min + " to " + lim.max + ")" }));
+    set(lim.default);
+    steppers[name] = value;
+  });
+
+  // ---------- crew plan comparison ----------
+  var RUN_LABEL = "Run Crew Plan Comparison";
+  var runBtn = $("run"), simOut = $("sim-results");
+  var running = false;
+
+  function runComparison() {
+    if (running) { return; }
+    running = true;
+    runBtn.disabled = true;
+    runBtn.textContent = "Running…";
+    var body = { preset: state.preset, size: state.size, seeds: 3 };
+    Object.keys(steppers).forEach(function (k) { body[k] = steppers[k](); });
+    clear(simOut);
+    simOut.appendChild(loadingBox("Simulating the storm and working all 5 crew plans… this takes a few seconds."));
+    api("api/compare", body).then(renderComparison, function (err) {
+      clear(simOut);
+      simOut.appendChild(errorBox(err.friendly ? err.message : "Something unexpected happened. Please try again.", runComparison));
+    }).then(function () {
+      running = false;
+      runBtn.disabled = false;
+      runBtn.textContent = RUN_LABEL;
+    });
+  }
+  runBtn.addEventListener("click", runComparison);
+
+  function highlight(label, pick) {
+    return el("div", { className: "highlight" }, [
+      el("div", { className: "label", text: label }),
+      el("div", { className: "plan", text: pick.name }),
+      el("p", { text: pick.takeaway })
+    ]);
+  }
+
+  function renderComparison(d) {
+    clear(simOut);
+    var inp = d.inputs, town = d.town, bestKey = d.best.overall.key;
+    var heading = el("h2", { className: "card-head", tabindex: "-1",
+                             text: "Results: " + inp.preset_label + ", " + inp.size_label.toLowerCase() + " service area" });
+    simOut.appendChild(el("div", { className: "card results-head" }, [
+      heading,
+      el("p", { className: "summary", text:
+        "In this simulated storm about " + town.customers_out.toLocaleString() + " of " + town.customers.toLocaleString() +
+        " customers lost power, with about " + plural(town.damage_spots, "damage spot", "damage spots") + " to repair. You had " +
+        plural(inp.line_crews, "line crew", "line crews") + ", " + plural(inp.tree_crews, "tree crew", "tree crews") + " and " +
+        plural(inp.assessment_crews, "troubleman / assessor", "troublemen / assessors") +
+        ". Results are averaged over " + plural(town.storms_averaged, "practice storm", "practice storms") + "." })
+    ]));
+
+    simOut.appendChild(el("div", { className: "highlights" }, [
+      highlight("Best Overall for Customers", d.best.overall),
+      highlight("Fastest for Critical Sites", d.best.critical),
+      highlight("Fastest Total Cleanup", d.best.cleanup)
+    ]));
+
+    // Bar chart: average wait per customer (lower is better).
+    var max = 0;
+    d.plans.forEach(function (p) { if (p.saidi_hours > max) { max = p.saidi_hours; } });
+    var chart = el("ul", { className: "chart", "aria-label": "Average customer wait for each crew plan. Shorter is better." });
+    d.plans.forEach(function (p) {
+      var pct = max > 0 ? Math.max(1, Math.round(p.saidi_hours / max * 100)) : 1;
+      var bar = el("div", { className: "bar", "aria-hidden": "true" });
+      bar.style.width = "calc((100% - 12em) * " + (pct / 100) + ")";
+      chart.appendChild(el("li", { className: p.key === bestKey ? "best" : null }, [
+        el("span", { className: "name", text: p.name }),
+        el("span", { className: "track" }, [bar, el("span", { className: "val", text: p.saidi_text })])
+      ]));
+    });
+    simOut.appendChild(el("div", { className: "card steel-accent" }, [
+      el("h3", { className: "card-head", text: "Average Customer Wait by Crew Plan" }),
+      el("p", { className: "hint", text: "Shorter bars are better. The best plan has the striped amber bar and the ★ BEST tag." }),
+      chart
+    ]));
+
+    // Table
+    var cols = [
+      ["Crew Plan", "Lowest average wait is at the top."],
+      ["Average Wait per Customer (SAIDI)", "Average time each customer was without power."],
+      ["Critical Sites Back On", "Time until every hospital, water plant and shelter that lost power was back on."],
+      ["All Power Restored", "Time until the last customer was back on."],
+      ["Total Customer-Hours Out", "Every customer's hours without power, added up. Lower is better."]
+    ];
+    var thead = el("thead", {}, [el("tr", {}, cols.map(function (c) {
+      return el("th", { scope: "col" }, [c[0], c[1] ? el("span", { className: "note", text: c[1] }) : null]);
+    }))]);
+    var tbody = el("tbody", {}, d.plans.map(function (p) {
+      var best = p.key === bestKey;
+      return el("tr", { className: best ? "best-row" : null }, [
+        el("td", { className: "plan-cell" }, [p.name, best ? el("span", { className: "badge", text: "Best" }) : null]),
+        el("td", { text: p.saidi_text }),
+        el("td", { text: p.critical_text }),
+        el("td", { text: p.all_restored_text }),
+        el("td", { text: p.customer_hours_text })
+      ]);
+    }));
+    simOut.appendChild(el("div", { className: "card steel-accent" }, [
+      el("h3", { className: "card-head", text: "All Five Crew Plans Side by Side" }),
+      el("div", { className: "table-wrap", tabindex: "0", role: "region", "aria-label": "Crew plan comparison table" },
+        [el("table", {}, [thead, tbody])]),
+      el("p", { className: "hint table-hint", text: "On a small screen, swipe the table sideways to see every column." })
+    ]));
+
+    var notes = [el("strong", { text: "Please note: " }), d.note];
+    if (d.engine === "browser") {
+      notes.push(" These numbers were worked out in your browser by StormSim's JavaScript engine, a port of the same simulated model.");
+    }
+    if (inp.seeds < inp.seeds_requested) {
+      notes.push(" Large service areas use " + inp.seeds + " practice storms to keep things quick.");
+    }
+    simOut.appendChild(el("p", { className: "sim-note" }, notes));
+    try { heading.focus({ preventScroll: true }); } catch (e) { /* older browsers */ }
+  }
+
+  // ---------- field math ----------
+  var picker = $("tool-picker"), calcBody = $("calc-body");
+  var toolKeys = Object.keys(CONFIG.tools);
+  var pickerButtons = {};
+  toolKeys.forEach(function (key) {
+    var b = el("button", { type: "button", className: "choice", "aria-pressed": "false", "aria-controls": "calc-card",
+                           text: CONFIG.tools[key].title, onclick: function () { showTool(key, true); } });
+    pickerButtons[key] = b;
+    picker.appendChild(b);
+  });
+
+  function humanKey(key) {
+    var units = { ft: "ft", m: "m", lb: "lb", v: "V", a: "A", kva: "kVA", kv: "kV", ka: "kA", pct: "%", kft: "1000 ft" };
+    var parts = key.split("_"), unit = null;
+    if (parts.length > 1 && units[parts[parts.length - 1]]) { unit = units[parts.pop()]; }
+    var text = parts.join(" ").replace(/\bwll\b/, "rated capacity").replace(/\bz\b/, "impedance");
+    if (unit === "1000 ft" && / ohm per$/.test(text)) { text = text.replace(/ ohm per$/, ""); unit = "ohms per 1000 ft"; }
+    text = text.charAt(0).toUpperCase() + text.slice(1);
+    return unit ? text + " (" + unit + ")" : text;
+  }
+  function showValue(v) {
+    if (v === true) { return "Yes"; }
+    if (v === false) { return "No"; }
+    if (v === null || v === undefined) { return "-"; }
+    if (typeof v === "number") { return v.toLocaleString(undefined, { maximumFractionDigits: 4 }); }
+    return String(v);
+  }
+
+  var current = null;
+  function showTool(key, focusFirst) {
+    var spec = CONFIG.tools[key];
+    if (!spec) { return; }
+    current = key;
+    Object.keys(pickerButtons).forEach(function (k) { pickerButtons[k].setAttribute("aria-pressed", k === key ? "true" : "false"); });
+    clear(calcBody);
+    var title = el("h2", { tabindex: "-1", text: spec.title });
+    calcBody.appendChild(title);
+    calcBody.appendChild(el("p", { text: spec.blurb }));
+
+    var form = el("form", { className: "calc-form", novalidate: true });
+    var choiceValues = {};
+    var fieldNodes = [];
+    var result = el("div", { "aria-live": "polite" });
+
+    function refreshVisibility() {
+      fieldNodes.forEach(function (f) {
+        var cond = f.spec.show_if, show = true;
+        if (cond) { Object.keys(cond).forEach(function (k) { if (String(choiceValues[k]) !== String(cond[k])) { show = false; } }); }
+        f.node.hidden = !show;
+      });
+    }
+
+    spec.fields.forEach(function (f) {
+      var id = "f-" + key + "-" + f.name;
+      if (f.kind === "choice") {
+        choiceValues[f.name] = f["default"];
+        var labelId = id + "-label";
+        var btns = [];
+        var group = el("div", { className: "seg", role: "radiogroup", "aria-labelledby": labelId });
+        f.choices.forEach(function (c, i) {
+          var b = el("button", { type: "button", className: "choice", role: "radio",
+                                 "aria-checked": String(c[0]) === String(f["default"]) ? "true" : "false", text: c[1] });
+          b.tabIndex = String(c[0]) === String(f["default"]) ? 0 : -1;
+          function choose(focus) {
+            choiceValues[f.name] = c[0];
+            btns.forEach(function (o) { var on = o === b; o.setAttribute("aria-checked", on ? "true" : "false"); o.tabIndex = on ? 0 : -1; });
+            if (focus) { b.focus(); }
+            refreshVisibility();
+          }
+          b.addEventListener("click", function () { choose(false); });
+          b.addEventListener("keydown", function (e) {
+            var n = f.choices.length, j = null;
+            if (e.key === "ArrowRight" || e.key === "ArrowDown") { j = (i + 1) % n; }
+            else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { j = (i - 1 + n) % n; }
+            if (j !== null) { e.preventDefault(); btns[j].click(); btns[j].focus(); }
+          });
+          btns.push(b);
+          group.appendChild(b);
+        });
+        form.appendChild(el("div", { className: "field wide" }, [el("label", { id: labelId, text: f.label }), group]));
+        return;
+      }
+      var helpId = id + "-help", errId = id + "-err";
+      var input = el("input", { id: id, name: f.name, type: "text", inputmode: "decimal", autocomplete: "off",
+                                value: f["default"] === null ? "" : String(f["default"]),
+                                "aria-describedby": (f.help ? helpId + " " : "") + errId,
+                                "aria-required": f.required ? "true" : "false" });
+      var err = el("div", { className: "field-error", id: errId });
+      var node = el("div", { className: "field" }, [
+        el("label", { "for": id, text: f.label }),
+        el("div", { className: "unit-input" }, [input, el("span", { className: "unit", text: f.unit })]),
+        f.help ? el("div", { className: "help", id: helpId, text: f.help }) : null,
+        err
+      ]);
+      fieldNodes.push({ spec: f, node: node, input: input, err: err });
+      form.appendChild(node);
+    });
+    refreshVisibility();
+
+    var calcBtn = el("button", { type: "submit", className: "primary", text: "Calculate" });
+    form.appendChild(el("div", { className: "field wide" }, [calcBtn]));
+
+    function showFieldErrors() {
+      var ok = true, firstBad = null;
+      fieldNodes.forEach(function (f) {
+        f.err.textContent = "";
+        f.node.classList.remove("invalid");
+        f.input.removeAttribute("aria-invalid");
+        if (f.node.hidden) { return; }
+        var raw = f.input.value.trim().replace(/,/g, "");
+        var msg = "";
+        if (raw === "") { if (f.spec.required) { msg = "Please fill this in."; } }
+        else if (!/^[+]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(raw)) {
+          msg = /^-/.test(raw) ? "This can't be negative." : "Please enter a number, like " + f.spec["default"] + ".";
+        }
+        if (msg) {
+          ok = false;
+          f.err.textContent = msg;
+          f.node.classList.add("invalid");
+          f.input.setAttribute("aria-invalid", "true");
+          if (!firstBad) { firstBad = f.input; }
+        }
+      });
+      if (firstBad) { firstBad.focus(); }
+      return ok;
+    }
+
+    function calculate() {
+      if (!showFieldErrors()) {
+        clear(result);
+        return;
+      }
+      var body = {};
+      Object.keys(choiceValues).forEach(function (k) { body[k] = choiceValues[k]; });
+      fieldNodes.forEach(function (f) { if (!f.node.hidden) { body[f.spec.name] = f.input.value.trim(); } });
+      calcBtn.disabled = true;
+      clear(result);
+      result.appendChild(loadingBox("Working it out…"));
+      var forKey = key;
+      api("api/fieldcalc/" + encodeURIComponent(key), body).then(function (d) {
+        if (current !== forKey) { return; }
+        renderAnswer(result, d);
+      }, function (e) {
+        if (current !== forKey) { return; }
+        clear(result);
+        result.appendChild(errorBox(e.friendly ? e.message : "Something unexpected happened. Please try again.", calculate));
+      }).then(function () { calcBtn.disabled = false; });
+    }
+    form.addEventListener("submit", function (e) { e.preventDefault(); calculate(); });
+
+    calcBody.appendChild(form);
+    calcBody.appendChild(result);
+    if (focusFirst) { try { title.focus({ preventScroll: false }); } catch (e) { title.focus(); } }
+  }
+
+  function renderAnswer(box, d) {
+    clear(box);
+    box.appendChild(el("div", { className: "answer" }, [
+      el("div", { className: "tag-line", text: "Answer Readout" }),
+      el("div", { className: "q", text: d.name }),
+      el("div", { className: "big", text: d.answer })
+    ]));
+    if (d.warnings && d.warnings.length) {
+      box.appendChild(el("h3", { className: "out-head", text: "Read before you use this" }));
+      box.appendChild(el("ul", { className: "warnings" }, d.warnings.map(function (w) { return el("li", { text: w }); })));
+    }
+    box.appendChild(el("h3", { className: "out-head", text: "Formula with your numbers" }));
+    box.appendChild(el("pre", { className: "formula", text: d.formula }));
+    var keys = Object.keys(d.extra || {});
+    if (keys.length) {
+      box.appendChild(el("h3", { className: "out-head", text: "Also worth knowing" }));
+      var dl = el("dl", { className: "extra" });
+      keys.forEach(function (k) {
+        dl.appendChild(el("dt", { text: humanKey(k) }));
+        dl.appendChild(el("dd", { text: showValue(d.extra[k]) }));
+      });
+      box.appendChild(dl);
+    }
+    box.appendChild(el("p", { className: "ref" }, [el("strong", { text: "Source: " }), d.reference]));
+    box.appendChild(el("p", { className: "disclaimer", text: d.disclaimer }));
+  }
+
+  if (toolKeys.length) { showTool(toolKeys[0], false); }
+  else { calcBody.appendChild(errorBox("The field math tools couldn't be loaded. Please reload the page.", function () { location.reload(); })); }
+
+  // Show results straight away for the default storm.
+  runComparison();
+})();
+</script>
+</body>
+</html>

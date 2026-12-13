@@ -46,7 +46,7 @@ body {
 body::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background-color: var(--steel-800);
-  background-image: linear-gradient(rgba(26, 33, 41, 0.88), rgba(17, 24, 31, 0.92)), url("/static/bg-powerlines.jpg");
+  background-image: linear-gradient(rgba(26, 33, 41, 0.88), rgba(17, 24, 31, 0.92)), url("./static/bg-powerlines.jpg");
   background-size: cover; background-position: 40% 35%; background-repeat: no-repeat;
 }
 h1, h2, h3 { line-height: 1.2; margin: 0 0 12px; }
@@ -64,7 +64,7 @@ button, input, select { font: inherit; color: inherit; }
   position: relative; color: #fff; background-color: var(--steel-700);
   background-image:
     linear-gradient(90deg, rgba(17, 24, 31, 0.95) 0%, rgba(17, 24, 31, 0.88) 42%, rgba(17, 24, 31, 0.72) 100%),
-    url("/static/hero-linecrew.jpg");
+    url("./static/hero-linecrew.jpg");
   background-size: cover; background-position: 60% 42%; background-repeat: no-repeat;
   border-bottom: 4px solid var(--steel-900);
 }
@@ -74,6 +74,16 @@ button, input, select { font: inherit; color: inherit; }
   font-family: var(--font-heavy); font-weight: 900; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em;
   color: var(--steel-900); background: var(--amber-hi); border: 2px solid var(--steel-900); border-radius: 3px;
 }
+.hero-tags { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 10px; margin-bottom: 18px; }
+.hero-tags .hero-badge { margin-bottom: 0; }
+.mode-badge {
+  display: inline-block; padding: 6px 12px; font-size: 0.8rem; font-weight: 700; line-height: 1.3;
+  color: #E5E9ED; background: rgba(17, 24, 31, 0.72); border: 2px solid var(--steel-500); border-radius: 3px;
+}
+.mode-badge[hidden] { display: none; }
+.mode-badge .dot { display: inline-block; width: 0.6em; height: 0.6em; margin-right: 0.45em; border-radius: 50%;
+  background: var(--amber-glow); vertical-align: 0.05em; }
+.mode-badge.server .dot { background: #4ADE80; }
 .hero h1 { margin: 0 0 14px; font-family: var(--font-heavy); font-weight: 900; text-transform: uppercase;
   letter-spacing: 0.02em; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
 .hero h1 .h1-brand { display: block; font-size: 3.4rem; line-height: 1; color: var(--amber-glow); letter-spacing: 0.04em; }
@@ -230,7 +240,7 @@ tr.best-row td:first-child { box-shadow: inset 6px 0 0 var(--amber); }
 .calc-banner {
   position: relative; margin-bottom: 0; color: #fff; background-color: var(--steel-700);
   background-image: linear-gradient(90deg, rgba(17, 24, 31, 0.94) 0%, rgba(17, 24, 31, 0.84) 50%, rgba(17, 24, 31, 0.72) 100%),
-    url("/static/calc-lineman.jpg");
+    url("./static/calc-lineman.jpg");
   background-size: cover; background-position: 55% 32%; background-repeat: no-repeat;
   border: 2px solid var(--steel-900); border-bottom: 0; border-radius: 4px 4px 0 0;
 }
@@ -295,7 +305,7 @@ dl.extra dd { margin: 0; font-weight: 800; }
 @media (max-width: 640px) {
   body { font-size: 18px; }
   .hero { background-position: 64% 40%; background-image:
-    linear-gradient(rgba(17, 24, 31, 0.86), rgba(17, 24, 31, 0.8)), url("/static/hero-linecrew.jpg"); }
+    linear-gradient(rgba(17, 24, 31, 0.86), rgba(17, 24, 31, 0.8)), url("./static/hero-linecrew.jpg"); }
   .hero .wrap { min-height: 0; padding-top: 28px; padding-bottom: 30px; }
   .hero h1 .h1-brand { font-size: 2.5rem; }
   .hero h1 .h1-sub { font-size: 1.2rem; }
@@ -309,7 +319,7 @@ dl.extra dd { margin: 0; font-weight: 800; }
   dl.extra { grid-template-columns: 1fr; }
   dl.extra dd { margin-bottom: 6px; }
   .answer .big { font-size: 1.9rem; }
-  .calc-banner { background-image: linear-gradient(rgba(17, 24, 31, 0.84), rgba(17, 24, 31, 0.78)), url("/static/calc-lineman.jpg"); }
+  .calc-banner { background-image: linear-gradient(rgba(17, 24, 31, 0.84), rgba(17, 24, 31, 0.78)), url("./static/calc-lineman.jpg"); }
   .calc-banner h2 { font-size: 1.55rem; }
   .safety { font-size: 1rem; padding: 14px; }
 }
@@ -319,7 +329,10 @@ dl.extra dd { margin: 0; font-weight: 800; }
 <div class="hazard" aria-hidden="true"></div>
 <header class="hero">
   <div class="wrap">
-    <span class="hero-badge">Simulated planning &amp; training tool</span>
+    <div class="hero-tags">
+      <span class="hero-badge">Simulated planning &amp; training tool</span>
+      <span class="mode-badge" id="mode-badge" role="status" hidden></span>
+    </div>
     <h1><span class="h1-brand">StormSim</span><span class="h1-sep"> - </span><span class="h1-sub">Utility Storm Dispatch &amp; Field Math</span></h1>
     <p class="lead">Compare crew plans for a simulated storm, or run quick line-crew field math.</p>
   </div>
@@ -397,16 +410,23 @@ dl.extra dd { margin: 0; font-weight: 800; }
 <div class="hazard" aria-hidden="true"></div>
 <footer class="site-footer">
   <div class="wrap">
-    <p>Photos: FEMA, public domain - see <a href="/static/ATTRIBUTION.md">/static/ATTRIBUTION.md</a>. All storm data is simulated.</p>
-    <p>StormSim __VERSION__ &middot; Runs on this computer only &middot; For planning practice and training.</p>
+    <p>Photos: FEMA, public domain - see <a href="./static/ATTRIBUTION.md">photo credits (ATTRIBUTION.md)</a>. All storm data is simulated.</p>
+    <p>StormSim <span id="app-version">__VERSION__</span> &middot; Runs on this computer only &middot; For planning practice and training.</p>
   </div>
 </footer>
 
+<script src="./static/engine.js"></script>
 <script>
 (function () {
   "use strict";
+  // The local StormSim server injects its config here. As a static page (GitHub Pages)
+  // the same config comes from the in-browser engine (static/engine.js) instead.
+  var ENGINE = window.StormSimEngine || null;
   var CONFIG = /*__CONFIG__*/null;
+  if (!CONFIG && ENGINE) { CONFIG = ENGINE.CONFIG; }
   if (!CONFIG) { CONFIG = { tools: {}, presets: {}, limits: {}, default_preset: "major-windstorm", disclaimer: "" }; }
+  var versionEl = document.getElementById("app-version");
+  if (versionEl && /^__/.test(versionEl.textContent) && CONFIG.version) { versionEl.textContent = CONFIG.version; }
 
   // ---------- tiny DOM helper (always textContent, never innerHTML) ----------
   function el(tag, attrs, children) {
@@ -431,8 +451,69 @@ dl.extra dd { margin: 0; font-weight: 800; }
   function $(id) { return document.getElementById(id); }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
+  // ---------- backend detection: local StormSim server, or the in-browser engine ----------
+  // One quick probe of the health endpoint (relative URL, so it works at / and at /stormsim/).
+  // A static host answers 404 / HTML there, so the page quietly switches to the in-browser engine.
+  function detectServer() {
+    var host = location.hostname || "";
+    if (location.protocol === "file:" || /\.github\.io$/i.test(host) || typeof fetch !== "function") {
+      return Promise.resolve(false);
+    }
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
+    var opts = { method: "GET", cache: "no-store", headers: { "Accept": "application/json" } };
+    if (ctrl) { opts.signal = ctrl.signal; }
+    return fetch("api/health", opts).then(function (res) {
+      if (!res.ok) { return false; }
+      return res.json().then(function (d) { return !!d && d.status === "ok"; }, function () { return false; });
+    }, function () { return false; }).then(function (ok) {
+      if (timer) { clearTimeout(timer); }
+      return ok;
+    });
+  }
+  var serverReady = detectServer();
+  serverReady.then(function (ok) {
+    var badge = $("mode-badge");
+    if (!badge) { return; }
+    clear(badge);
+    badge.className = "mode-badge " + (ok ? "server" : "browser");
+    badge.appendChild(el("span", { className: "dot", "aria-hidden": "true" }));
+    badge.appendChild(document.createTextNode(ok ? "Connected to local StormSim server" : "Running in your browser (simulated)"));
+    badge.title = ok ? "Answers come from the StormSim program running on this computer."
+                     : "Answers are worked out on this device by StormSim's JavaScript engine. All storm data is simulated.";
+    badge.hidden = false;
+  });
+
+  function api(path, body) {
+    return serverReady.then(function (ok) { return ok ? apiFetch(path, body) : apiLocal(path, body); });
+  }
+
+  // Same answers as the server API, computed in the browser (engine.js).
+  function apiLocal(path, body) {
+    return new Promise(function (resolve, reject) {
+      // A short pause lets the "working" message paint before the engine runs.
+      setTimeout(function () {
+        try {
+          if (!ENGINE) { throw new Error("engine missing"); }
+          if (path === "api/compare") { resolve(ENGINE.compare(body || {})); return; }
+          if (path.indexOf("api/fieldcalc/") === 0) {
+            resolve(ENGINE.fieldcalc(decodeURIComponent(path.slice("api/fieldcalc/".length)), body || {}));
+            return;
+          }
+          throw new Error("unknown path");
+        } catch (e) {
+          var err = new Error(e && e.friendly ? e.message
+            : (ENGINE ? "Something went wrong working that out. Please try again."
+                      : "The StormSim engine couldn't be loaded. Please reload the page."));
+          err.friendly = true;
+          reject(err);
+        }
+      }, 30);
+    });
+  }
+
   // ---------- fetch with timeout and friendly errors ----------
-  function api(url, body) {
+  function apiFetch(url, body) {
     var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 45000) : null;
     var opts = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) };
@@ -564,7 +645,7 @@ dl.extra dd { margin: 0; font-weight: 800; }
     Object.keys(steppers).forEach(function (k) { body[k] = steppers[k](); });
     clear(simOut);
     simOut.appendChild(loadingBox("Simulating the storm and working all 5 crew plans… this takes a few seconds."));
-    api("/api/compare", body).then(renderComparison, function (err) {
+    api("api/compare", body).then(renderComparison, function (err) {
       clear(simOut);
       simOut.appendChild(errorBox(err.friendly ? err.message : "Something unexpected happened. Please try again.", runComparison));
     }).then(function () {
@@ -652,6 +733,9 @@ dl.extra dd { margin: 0; font-weight: 800; }
     ]));
 
     var notes = [el("strong", { text: "Please note: " }), d.note];
+    if (d.engine === "browser") {
+      notes.push(" These numbers were worked out in your browser by StormSim's JavaScript engine, a port of the same simulated model.");
+    }
     if (inp.seeds < inp.seeds_requested) {
       notes.push(" Large service areas use " + inp.seeds + " practice storms to keep things quick.");
     }
@@ -798,7 +882,7 @@ dl.extra dd { margin: 0; font-weight: 800; }
       clear(result);
       result.appendChild(loadingBox("Working it out…"));
       var forKey = key;
-      api("/api/fieldcalc/" + encodeURIComponent(key), body).then(function (d) {
+      api("api/fieldcalc/" + encodeURIComponent(key), body).then(function (d) {
         if (current !== forKey) { return; }
         renderAnswer(result, d);
       }, function (e) {

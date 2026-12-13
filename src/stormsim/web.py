@@ -7,8 +7,9 @@ a tiny JSON API served by :class:`http.server.ThreadingHTTPServer`:
 Endpoint                        What it does
 ==============================  ==============================================
 ``GET /``                       the page
-``GET /static/<name>``          the page's photos and their attribution (fixed
-                                whitelist of file names, nothing else)
+``GET /static/<name>``          the page's photos, their attribution and the
+                                in-browser engine ``engine.js`` (fixed whitelist
+                                of file names, nothing else)
 ``GET /api/health``             ``{"status": "ok", "version": ...}``
 ``GET|POST /api/compare``       runs :func:`stormsim.scenario.compare` on a
                                 simulated town and names the best plans
@@ -17,6 +18,11 @@ Endpoint                        What it does
 
 All the math lives in the existing engine and fieldcalc modules; this module
 only validates input, calls them, and turns the answers into plain English.
+
+The page uses relative URLs only (``./static/...``, ``api/...``), so the very
+same ``index.html`` also works as a static site (GitHub Pages, see ``docs/``).
+There it finds no ``api/health`` and falls back to ``static/engine.js``, a
+JavaScript port of the same simulated engine and calculators.
 Bad input gets HTTP 400 with ``{"error": "<plain-English message>"}``;
 anything unexpected gets a generic 500 - never a traceback.
 """
@@ -212,6 +218,7 @@ def compare_payload(params: dict[str, Any]) -> dict[str, Any]:
             "key": s["strategy"], "name": name, "description": desc,
             "saidi_minutes": m["saidi_min"], "saidi_hours": round(saidi_h, 3),
             "saidi_text": _hours_text(saidi_h),
+            "saifi": m["saifi"], "caidi_minutes": m["caidi_min"],
             "critical_hours": m["critical_max_hours"],
             "critical_text": _hours_text(m["critical_max_hours"]),
             "critical_avg_hours": m["critical_avg_hours"],
@@ -516,6 +523,7 @@ STATIC_FILES: dict[str, str] = {
     "bg-powerlines.jpg": "image/jpeg",
     "calc-lineman.jpg": "image/jpeg",
     "ATTRIBUTION.md": "text/plain; charset=utf-8",
+    "engine.js": "text/javascript; charset=utf-8",
 }
 STATIC_CACHE_SECONDS = 86400
 
@@ -648,7 +656,8 @@ class StormSimHandler(BaseHTTPRequestHandler):
                 if self.command == "POST":
                     return self._method_not_allowed()
                 body, script_hash = page()
-                csp = (f"default-src 'none'; script-src {script_hash}; style-src 'unsafe-inline'; "
+                # 'self' lets the page load static/engine.js (its static-site fallback).
+                csp = (f"default-src 'none'; script-src {script_hash} 'self'; style-src 'unsafe-inline'; "
                        "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; "
                        "frame-ancestors 'none'")
                 return self._send(HTTPStatus.OK, body, "text/html; charset=utf-8", csp)

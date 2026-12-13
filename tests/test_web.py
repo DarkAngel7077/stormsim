@@ -333,9 +333,9 @@ def test_static_post_not_allowed(base_url):
 def test_page_references_images():
     html = web.page()[0].decode()
     for name in IMAGES:
-        assert f"/static/{name}" in html, name
-    assert 'href="/static/ATTRIBUTION.md"' in html
-    assert set(web.STATIC_FILES) == set(IMAGES) | {"ATTRIBUTION.md"}
+        assert f"./static/{name}" in html, name
+    assert 'href="./static/ATTRIBUTION.md"' in html
+    assert set(web.STATIC_FILES) == set(IMAGES) | {"ATTRIBUTION.md", "engine.js"}
 
 
 def test_page_csp_allows_local_images_only(base_url):

@@ -1,3 +1,8 @@
+> ### ⚡ [Try the Live App → darkangel7077.github.io/stormsim](https://darkangel7077.github.io/stormsim/)
+> Runs entirely in your browser - nothing to install. A **simulated planning & training
+> tool**: the town, storm and damage are synthetic, and the field math is for training
+> and reference only.
+
 [![CI](https://github.com/DarkAngel7077/stormsim/actions/workflows/ci.yml/badge.svg)](https://github.com/DarkAngel7077/stormsim/actions/workflows/ci.yml)
 
 # StormSim
@@ -490,6 +495,36 @@ curl -X POST -H 'Content-Type: application/json' \
 The town and storms are simulated and the calculators are educational, the
 same as everywhere else in StormSim.
 
+### Live app (GitHub Pages) and the in-browser engine
+
+The same page is published as a static site at
+**<https://darkangel7077.github.io/stormsim/>** (GitHub Pages, built from the
+`docs/` folder on `main`). It uses only relative URLs (`./static/...`,
+`api/...`), so one `index.html` works both at `/` under `stormsim web` and at
+`/stormsim/` on Pages. On load it makes one quick request to `api/health`:
+
+* if a StormSim server answers `{"status": "ok"}`, the page uses the Python
+  API exactly as above, and a small badge says **Connected to local StormSim
+  server**;
+* otherwise (GitHub Pages has no API) it quietly switches to
+  [`static/engine.js`](src/stormsim/static/engine.js), a zero-dependency
+  JavaScript port of the same engine, strategies, metrics and calculators,
+  and the badge says **Running in your browser (simulated)**.
+
+`engine.js` re-implements Python's seeded random number generator, so it
+builds the same synthetic towns and storms as Python for the same seed; the
+tests check its answers against the Python API (allowing for last-bit
+floating-point differences between browsers and CPython). It is still the
+same simulated model - not a claim about any real utility system.
+
+`docs/` holds byte-identical copies of the page files. After changing
+anything in `src/stormsim/static/`, refresh and check them with:
+
+```bash
+python scripts/sync_docs.py          # copy src/stormsim/static/* into docs/
+python scripts/sync_docs.py --check  # exit 1 if docs/ is missing or out of date
+```
+
 ## How it works
 
 A fuller plain-English design write-up is in [DESIGN.md](DESIGN.md).
@@ -602,7 +637,9 @@ src/stormsim/
   report.py     plain-text tables
   cli.py        `stormsim` command
   web.py        `stormsim web`: stdlib HTTP server + JSON API for the page
-  static/       index.html, the self-contained browser page (no CDN)
+  static/       index.html, the self-contained browser page (no CDN), and
+                engine.js, its in-browser engine for the static site
+docs/           GitHub Pages copy of static/ (scripts/sync_docs.py) + docs
   fieldcalc/    educational field math: sag, voltage drop, fault current,
                 transformer sizing, sling tension, MAD lookup (+ its CLI)
 ```
@@ -620,7 +657,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-499 deterministic tests. 114 cover the simulator: grid topology and
+530 deterministic tests. 114 cover the simulator: grid topology and
 upstream/downstream dependency, seeded reproducibility, the storm model,
 every dispatch strategy (including hand-worked cases where strategies must
 disagree), SAIDI/SAIFI/CAIDI checked against hand calculations (including a partial
@@ -636,7 +673,11 @@ checks the page, every API endpoint, the three photos and their attribution
 (and that any other `/static/` path, including `../` and encoded tricks,
 gets a 404), that comparison results match the engine exactly, and that bad input (NaN, infinity, negative, too large,
 not a number, broken JSON, oversized requests, unknown paths) gets a
-plain-English error instead of a crash. CI runs the suite on Python 3.10-3.13 with the pinned
+plain-English error instead of a crash. 31 cover the static site: `docs/`
+matches `src/stormsim/static/` byte for byte, the page uses relative paths
+only, and - when `node` or `gjs` is installed (skipped otherwise, e.g. on CI)
+- `engine.js` gives the same field-math answers, error messages and crew-plan
+comparisons as the Python API. CI runs the suite on Python 3.10-3.13 with the pinned
 `requirements-dev.txt`, then smoke-tests both CLIs.
 
 ## Limitations
